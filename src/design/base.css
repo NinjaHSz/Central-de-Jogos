@@ -1,0 +1,238 @@
+/* Design system do Game Central: tokens, reset, layout de tela e primitivos
+   (tipografia, link, botao, painel). Importado uma vez no main.tsx. */
+
+:root {
+  --bg: #150f17;
+  --bg-raised: #1e1520;
+  --card: #f4ebdd;
+  --card-ink: #1a1216;
+  --accent: #c8f751;
+  --accent-ink: #14100f;
+  --stamp: #e0453b;
+  --stamp-deep: #a5261f;
+  --muted: #a696a8;
+  --surface: rgba(244, 235, 221, 0.055);
+  --surface-strong: rgba(244, 235, 221, 0.1);
+  --radius-sm: 8px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --spring: cubic-bezier(0.34, 1.5, 0.5, 1);
+  --spring-soft: cubic-bezier(0.22, 1.12, 0.36, 1);
+  --emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --font: 'Bricolage Grotesque Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--card);
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 70% at 50% -10%, rgba(200, 247, 81, 0.07), transparent 62%);
+}
+
+h1,
+h2,
+p,
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+:where(button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 16px);
+}
+
+.screen {
+  width: 100%;
+  max-width: 480px;
+  min-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 36px);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  animation: screen-in 420ms var(--spring-soft) both;
+}
+
+.screen__head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.screen__foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.title {
+  font-size: clamp(24px, 6.4vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.link {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  transition: color 180ms var(--emphasized);
+}
+
+.link:hover {
+  color: var(--card);
+}
+
+/* ---------- botões ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    transform 260ms var(--spring),
+    background-color 200ms var(--emphasized),
+    color 200ms var(--emphasized);
+}
+
+.btn:active {
+  transform: scale(0.93);
+}
+
+.btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn--primary:not(:disabled):hover {
+  background: #d4ff6b;
+}
+
+.btn--ghost {
+  background: var(--surface);
+  color: var(--card);
+}
+
+.btn--ghost:not(:disabled):hover {
+  background: var(--surface-strong);
+}
+
+.btn--quiet {
+  background: var(--bg-raised);
+  color: var(--card);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+/* ---------- campos ---------- */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
