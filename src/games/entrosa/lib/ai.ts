@@ -23,10 +23,18 @@ export type GenerateInput = {
   count: number
 }
 
-function endpoint(): string {
+function endpoint(): { url: string; headers: Record<string, string> } {
+  const json = { 'Content-Type': 'application/json' }
   const url = import.meta.env.VITE_SUPABASE_URL
-  if (import.meta.env.DEV || !url) return '/api/generate'
-  return `${url.replace(/\/+$/, '')}/functions/v1/generate-pack`
+  if (import.meta.env.DEV || !url) return { url: '/api/generate', headers: json }
+
+  // A função é publicada com verificação de JWT: a chave anon vai no apikey
+  // e no Authorization, como manda o gateway do Supabase.
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''
+  return {
+    url: `${url.replace(/\/+$/, '')}/functions/v1/generate-pack`,
+    headers: { ...json, apikey: key, Authorization: `Bearer ${key}` },
+  }
 }
 
 /** A IA às vezes embrulha o JSON em ``` ou escreve um texto antes: releva. */
@@ -97,11 +105,12 @@ export function readPack(raw: string, wanted: number): string[] {
 }
 
 export async function generatePack(input: GenerateInput): Promise<string[]> {
+  const target = endpoint()
   let response: Response
   try {
-    response = await fetch(endpoint(), {
+    response = await fetch(target.url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: target.headers,
       body: JSON.stringify({
         title: input.title.trim().slice(0, MAX_TITLE),
         description: input.description.trim().slice(0, MAX_DESCRIPTION),

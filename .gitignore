@@ -8,3 +8,6 @@ dist
 
 # cache do Vite
 .vite
+
+# bundle gerado da função generate-pack (bun run build:function)
+supabase/functions/generate-pack/dist

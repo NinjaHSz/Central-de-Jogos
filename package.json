@@ -21,6 +21,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "bun test",
-    "check:functions": "bun x deno check supabase/functions/generate-pack/index.ts"
+    "check:functions": "bun x deno check supabase/functions/generate-pack/index.ts",
+    "build:function": "bun run scripts/build-function.ts"
   }
 }

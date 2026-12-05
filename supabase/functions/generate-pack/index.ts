@@ -2,8 +2,10 @@
 // Mesmo contrato do proxy de desenvolvimento em vite.config.ts, e o mesmo
 // prompt: os dois importam de _shared/openrouter.ts.
 //
-// Deploy:
-//   supabase functions deploy generate-pack --no-verify-jwt
+// Deploy: a função fica com verificação de JWT ligada e o navegador manda a
+// chave anon nos cabeçalhos apikey/Authorization (ver lib/ai.ts).
+//   bun run build:function                                 # gera o arquivo único
+//   supabase functions deploy generate-pack --project-ref <ref>
 //   supabase secrets set OPENROUTER_API_KEY=sk-or-...
 //   supabase secrets set OPENROUTER_MODEL=google/gemini-3.5-flash   # opcional
 
