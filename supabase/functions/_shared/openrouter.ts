@@ -6,7 +6,7 @@
 import { DEFAULT_WORD_COUNT, MAX_DESCRIPTION, MAX_TITLE, MAX_WORDS, MIN_WORDS } from './limits.ts'
 
 export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
-export const DEFAULT_MODEL = 'google/gemini-3.5-flash'
+export const DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning:free'
 export const TEMPERATURE = 0.85
 
 export type Brief = { title: string; description: string; count: number }
@@ -56,7 +56,11 @@ export function buildMessages(title: string, description: string, count: number)
   ]
 }
 
-/** Teto de tokens: cabe o JSON pedido com folga, sem estourar o contexto. */
+/**
+ * Teto de tokens do pedido. Precisa caber o raciocínio dos modelos de reasoning
+ * (o nemotron gasta ~1000 tokens pensando antes de escrever o JSON) mais a
+ * lista pedida: com o teto curto ele devolve resposta vazia.
+ */
 export function maxTokens(count: number): number {
-  return Math.min(2000, 80 + count * 24)
+  return Math.min(8000, 4000 + count * 40)
 }
