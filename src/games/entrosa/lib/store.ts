@@ -61,21 +61,35 @@ export function newPackSlug(title: string, taken: readonly string[] = []): strin
   return `${root}-${Date.now().toString(36).slice(-5)}`
 }
 
+export type SavePackResult = { ok: true } | { ok: false; reason: string }
+
 /**
- * Grava o pacote gerado no baralho do Supabase. Sem chaves (ou sem a migração
- * 0002 rodada) o pacote vale só para esta partida e devolve 'local'.
+ * Grava o pacote gerado no baralho do Supabase. Sem chaves (ou se a função
+ * recusar o pacote) o pacote vale só para esta partida, e quem chamou recebe o
+ * motivo real da falha para mostrar ao jogador.
  */
-export async function saveGeneratedPack(pack: Pack): Promise<'saved' | 'local'> {
-  if (!supabase) return 'local'
+export async function saveGeneratedPack(pack: Pack): Promise<SavePackResult> {
+  if (!supabase) {
+    return {
+      ok: false,
+      reason: 'Supabase não está configurado neste build (faltam VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY).',
+    }
+  }
   try {
     const { error } = await supabase.rpc('create_generated_pack', {
       p_slug: pack.slug,
       p_name: pack.name,
       p_words: pack.words,
     })
-    return error ? 'local' : 'saved'
-  } catch {
-    return 'local'
+    if (!error) return { ok: true }
+    const code = error.code ? ` (${error.code})` : ''
+    return { ok: false, reason: `${error.message || 'o Supabase recusou o pacote'}${code}` }
+  } catch (problem) {
+    return {
+      ok: false,
+      reason:
+        problem instanceof Error ? `falha de rede: ${problem.message}` : 'falha de rede ao salvar.',
+    }
   }
 }
 

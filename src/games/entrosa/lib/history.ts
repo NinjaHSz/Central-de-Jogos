@@ -9,7 +9,15 @@ export type WordEntry = {
   at: number
 }
 
-function read(): WordEntry[] {
+function write(list: WordEntry[]): void {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(list.slice(0, LIMIT)))
+  } catch {
+    // Navegação privada: o histórico é um extra, a partida segue.
+  }
+}
+
+export function loadWords(): WordEntry[] {
   try {
     const raw = window.localStorage.getItem(KEY)
     if (!raw) return []
@@ -31,22 +39,20 @@ function read(): WordEntry[] {
   }
 }
 
-export function loadWords(): WordEntry[] {
-  return read()
-}
-
 /** Guarda a palavra no topo da lista; a mesma palavra seguida não repete. */
 export function pushWord(word: string, pack: string): void {
   const clean = word.trim()
   if (clean.length === 0) return
-  const list = read()
+  const list = loadWords()
   if (list[0]?.word === clean) return
-  try {
-    window.localStorage.setItem(
-      KEY,
-      JSON.stringify([{ word: clean, pack: pack.trim(), at: Date.now() }, ...list].slice(0, LIMIT)),
-    )
-  } catch {
-    // Navegação privada: o histórico é um extra, a partida segue.
-  }
+  write([{ word: clean, pack: pack.trim(), at: Date.now() }, ...list])
+}
+
+/** Remove uma entrada da lista e devolve o que sobrou, para a tela redesenhar. */
+export function removeWord(index: number): WordEntry[] {
+  const list = loadWords()
+  if (index < 0 || index >= list.length) return list
+  list.splice(index, 1)
+  write(list)
+  return list
 }

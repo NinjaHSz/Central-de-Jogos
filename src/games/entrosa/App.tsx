@@ -16,6 +16,7 @@ import {
 } from './game/engine'
 import { pushWord } from './lib/history'
 import { groupScore, loadPacks, recordRound, type GroupScore } from './lib/store'
+import Dock from './components/Dock'
 import Board from './screens/Board'
 import Cover from './screens/Cover'
 import Deal from './screens/Deal'
@@ -242,9 +243,7 @@ export default function App() {
         {PHASE_LABEL[phase]}
       </p>
 
-      {phase === 'cover' && (
-        <Cover onPlay={() => setPhase('setup')} onHistory={() => setPhase('history')} />
-      )}
+      {phase === 'cover' && <Cover onPlay={() => setPhase('setup')} />}
       {phase === 'history' && <History onBack={() => setPhase('cover')} />}
       {phase === 'setup' && (
         <Setup
@@ -299,6 +298,8 @@ export default function App() {
           onNewGame={newGame}
         />
       )}
+
+      {phase === 'cover' && <Dock onHistory={() => setPhase('history')} />}
     </main>
   )
 }

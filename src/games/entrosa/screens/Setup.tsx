@@ -196,9 +196,9 @@ export default function Setup({ config, group, packs, onPackAdded, onStart, onBa
     setPackDialog(false)
     void saveGeneratedPack(pack).then((result) => {
       announce(
-        result === 'saved'
+        result.ok
           ? `“${pack.name}” salvo no Supabase.`
-          : `“${pack.name}” vale só nesta partida: Supabase não configurado.`,
+          : `“${pack.name}” vale só nesta partida: ${result.reason}`,
       )
     })
   }

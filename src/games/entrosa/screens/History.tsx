@@ -1,20 +1,19 @@
+import { useState } from 'react'
 import Btn from '../../../design/Btn'
-import { loadWords } from '../lib/history'
+import PackWordsDialog from '../components/PackWordsDialog'
+import { loadWords, removeWord, type WordEntry } from '../lib/history'
 
 type Props = {
   onBack: () => void
 }
 
 function when(timestamp: number): string {
-  try {
-    return new Date(timestamp).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-  } catch {
-    return ''
-  }
+  return new Date(timestamp).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 }
 
 export default function History({ onBack }: Props) {
-  const words = loadWords()
+  const [words, setWords] = useState<WordEntry[]>(loadWords)
+  const [showPacks, setShowPacks] = useState(false)
 
   return (
     <section className="screen screen--history">
@@ -22,7 +21,12 @@ export default function History({ onBack }: Props) {
         <button type="button" className="link" onClick={onBack}>
           Voltar
         </button>
-        <h1 className="title">Histórico de palavras</h1>
+        <div className="head__row">
+          <h1 className="title">Histórico de palavras</h1>
+          <button type="button" className="head__action" onClick={() => setShowPacks(true)}>
+            Ver temas
+          </button>
+        </div>
         <p className="muted">
           {words.length > 0
             ? `${words.length} palavra(s) já sorteadas neste aparelho.`
@@ -39,6 +43,14 @@ export default function History({ onBack }: Props) {
                 {entry.pack ? `${entry.pack} · ` : ''}
                 {when(entry.at)}
               </span>
+              <button
+                type="button"
+                className="history__drop"
+                aria-label={`Remover ${entry.word} do histórico`}
+                onClick={() => setWords(removeWord(index))}
+              >
+                ×
+              </button>
             </li>
           ))}
         </ol>
@@ -49,6 +61,8 @@ export default function History({ onBack }: Props) {
           Voltar ao início
         </Btn>
       </div>
+
+      {showPacks ? <PackWordsDialog onClose={() => setShowPacks(false)} /> : null}
     </section>
   )
 }
