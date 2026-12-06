@@ -16,7 +16,7 @@ import {
 
 const MAX_BODY = 6000
 
-type Body = { title?: unknown; description?: unknown; count?: unknown }
+type Body = { game?: unknown; title?: unknown; description?: unknown; count?: unknown }
 
 function send(res: ServerResponse, status: number, payload: unknown) {
   res.statusCode = status
@@ -68,7 +68,7 @@ function createHandler(env: () => Record<string, string>) {
       send(res, 400, { error: brief.error })
       return
     }
-    const { title, description, count } = brief.brief
+    const { game, title, description, count } = brief.brief
 
     try {
       const response = await fetch(OPENROUTER_URL, {
@@ -83,7 +83,7 @@ function createHandler(env: () => Record<string, string>) {
           model,
           temperature: TEMPERATURE,
           max_tokens: maxTokens(count),
-          messages: buildMessages(title, description, count),
+          messages: buildMessages(game, title, description, count),
         }),
         signal: AbortSignal.timeout(45_000),
       })

@@ -27,7 +27,11 @@ export default function Trial({
         <span className="ars__pill">{lawyer ? `Advogado: ${lawyer}` : 'Sem advogado'}</span>
       </header>
 
-      <Timer endsAt={endsAt} totalMs={totalMs} onTimeUp={onTimeUp} />
+      {totalMs > 0 ? (
+        <Timer endsAt={endsAt} totalMs={totalMs} onTimeUp={onTimeUp} />
+      ) : (
+        <p className="ars__attack">Sem cronômetro: encerre quando a plateia cansar.</p>
+      )}
 
       <article className="ars__case ars__case--compact">
         <span className="ars__case-label">Acusação</span>

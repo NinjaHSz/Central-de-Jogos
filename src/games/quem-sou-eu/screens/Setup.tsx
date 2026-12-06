@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import Btn from '../../../design/Btn'
 import Chips from '../../../design/Chips'
 import Segmented from '../../../design/Segmented'
+import AiPackDialog from '../../shared/AiPackDialog'
 import PlayerRoster from '../../shared/PlayerRoster'
+import { makeTheme, saveTheme } from '../../shared/themes'
 import { RANDOM_SLUG, type Pack } from '../../entrosa/data/packs'
-import BackLink from '../components/BackLink'
 import {
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -23,12 +24,23 @@ type Props = {
   packs: Pack[]
   initial: SetupConfig | null
   onStart: (config: SetupConfig) => void
+  onPackAdded: (pack: Pack) => void
+  onBack: () => void
 }
 
-export default function Setup({ packs, initial, onStart }: Props) {
+const TIME_LABEL: Record<TurnSeconds, string> = {
+  0: 'Sem tempo',
+  60: '1 min',
+  90: '1:30',
+  120: '2 min',
+}
+
+export default function Setup({ packs, initial, onStart, onPackAdded, onBack }: Props) {
   const [names, setNames] = useState<string[]>(() => initial?.names ?? defaultNames(4))
   const [pack, setPack] = useState(initial?.pack ?? RANDOM_SLUG)
   const [seconds, setSeconds] = useState<TurnSeconds>(initial?.seconds ?? 90)
+  const [aiOpen, setAiOpen] = useState(false)
+  const [note, setNote] = useState('')
 
   // Tema salvo que sumiu do baralho: volta pro primeiro em vez de ficar sem chip.
   useEffect(() => {
@@ -49,35 +61,59 @@ export default function Setup({ packs, initial, onStart }: Props) {
     })
   }
 
+  const createPack = (result: { title: string; words: string[] }) => {
+    const created = makeTheme('quem-sou-eu', packs, result.title, result.words)
+    setAiOpen(false)
+    if (!created) {
+      setNote('A IA devolveu um pacote vazio. Tente de novo.')
+      return
+    }
+    onPackAdded(created)
+    setPack(created.slug)
+    void saveTheme('quem-sou-eu', created).then((reply) => {
+      setNote(
+        reply.ok
+          ? `“${created.name}” salvo no Supabase.`
+          : `“${created.name}” vale só nesta partida: ${reply.reason}`,
+      )
+    })
+  }
+
   return (
     <section className="screen screen--qse">
       <header className="screen__head">
-        <BackLink />
+        <button type="button" className="link" onClick={onBack}>
+          Voltar
+        </button>
         <h1 className="title">Quem sou eu?</h1>
         <p className="muted">Celular na testa: o grupo vê a carta e responde só sim ou não.</p>
       </header>
 
       <div className="panel">
-        <PlayerRoster
-          names={names}
-          min={MIN_PLAYERS}
-          max={MAX_PLAYERS}
-          onChange={setNames}
-        />
+        <PlayerRoster names={names} min={MIN_PLAYERS} max={MAX_PLAYERS} onChange={setNames} />
 
         <Chips
           label="Tema das cartas"
           options={options}
           value={pack}
           onChange={(value) => setPack(value)}
+          note={note}
+          action={
+            <button
+              type="button"
+              className="chip-add"
+              aria-label="Criar pacote de cartas com IA"
+              title="Criar pacote com IA"
+              onClick={() => setAiOpen(true)}
+            >
+              +
+            </button>
+          }
         />
 
         <Segmented
           label="Tempo por jogador"
-          options={TURN_SECONDS.map((value) => ({
-            value,
-            label: value === 60 ? '1 min' : value === 90 ? '1:30' : '2 min',
-          }))}
+          options={TURN_SECONDS.map((value) => ({ value, label: TIME_LABEL[value] }))}
           value={seconds}
           onChange={(value) => setSeconds(value as TurnSeconds)}
         />
@@ -88,6 +124,15 @@ export default function Setup({ packs, initial, onStart }: Props) {
           Começar
         </Btn>
       </div>
+
+      {aiOpen ? (
+        <AiPackDialog
+          game="quem-sou-eu"
+          noun="palavras"
+          onCreate={createPack}
+          onClose={() => setAiOpen(false)}
+        />
+      ) : null}
     </section>
   )
 }

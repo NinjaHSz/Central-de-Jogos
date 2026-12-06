@@ -1,38 +1,56 @@
 // Regras do Entrosa em funções puras: sem DOM, sem Supabase.
-// Tudo que pode dar errado em partida (papéis, baralho, pontuação, palpite) é testado aqui.
+// Tudo que pode dar errado em partida (papéis, baralho, pontuação, eliminação) é testado aqui.
 
 export const MIN_PLAYERS = 3
 export const MAX_PLAYERS = 12
 export const PLAYERS_FOR_TWO_ENTROSAS = 6
 // 0 = discussão sem cronômetro.
 export const MINUTE_OPTIONS = [0, 2, 3, 5] as const
+// Tempo de Kill em segundos; 0 abre o campo personalizado na tela.
+export const KILL_OPTIONS = [40, 60] as const
+export const CUSTOM_KILL_MIN = 10
+export const CUSTOM_KILL_MAX = 900
+export const DEFAULT_KILL_SECONDS = 60
+
+export type Mode = 'classico' | 'assassino' | 'dupla'
+export type PlayerRole = 'entrosa' | 'resenha' | 'beta'
 
 export type Config = {
   players: number
   entrosas: number
   pack: string
   minutes: number
-  lastChance: boolean
+  mode: Mode
+  killSeconds: number
 }
 
 export type Player = {
   id: number
   name: string
-  entrosa: boolean
+  role: PlayerRole
   score: number
+  eliminated: boolean
 }
 
 export type Outcome = {
   accusedId: number
   /** O acusado era um Entrosa. */
   caught: boolean
-  /** Quem dá o palpite da última chance. */
-  guesserId: number | null
-  guessCorrect: boolean
   crewWin: boolean
   /** Pontos ganhos por jogador, indexado pelo id. */
   deltas: number[]
   entrosaIds: number[]
+}
+
+export type EliminationStatus = 'continue' | 'entrosa-out' | 'entrosa-win'
+
+export type Elimination = {
+  players: Player[]
+  /** Ninguém saiu (voto nulo). */
+  skipped: boolean
+  eliminatedId: number | null
+  role: PlayerRole | null
+  status: EliminationStatus
 }
 
 export type Rng = () => number
@@ -43,6 +61,7 @@ export type RoundSetup = {
   bag: string[]
   lastWord?: string
   entrosas: number
+  mode?: Mode
   rng?: Rng
 }
 
@@ -71,6 +90,48 @@ export function entrosaCount(playerCount: number, requested: number): number {
 }
 
 /**
+ * Sorteia os papéis. No modo dupla, além dos Entrosas, um jogador vira a
+ * Resenha (o detetive); o resto é Beta.
+ */
+export function assignRoles(
+  playerCount: number,
+  entrosas: number,
+  mode: Mode = 'classico',
+  rng: Rng = Math.random,
+): PlayerRole[] {
+  const roles: PlayerRole[] = Array.from({ length: playerCount }, () => 'beta')
+  const picked = shuffle(
+    Array.from({ length: playerCount }, (_, index) => index),
+    rng,
+  )
+  const count = entrosaCount(playerCount, entrosas)
+  picked.slice(0, count).forEach((index) => {
+    roles[index] = 'entrosa'
+  })
+  if (mode === 'dupla') {
+    const detective = picked.find((index) => roles[index] === 'beta')
+    // Com 2 jogadores não sobra Beta para a Resenha; o mínimo é 3, então
+    // sempre existe uma vaga, mas a guarda evita papel duplicado.
+    if (detective !== undefined) roles[detective] = 'resenha'
+  }
+  return roles
+}
+
+export function isEntrosa(role: PlayerRole): boolean {
+  return role === 'entrosa'
+}
+
+export function isCrew(role: PlayerRole): boolean {
+  return role !== 'entrosa'
+}
+
+export function roleLabel(role: PlayerRole): string {
+  if (role === 'entrosa') return 'Entrosa'
+  if (role === 'resenha') return 'Resenha'
+  return 'Beta'
+}
+
+/**
  * Sorteia a próxima palavra do baralho. Quando o baralho esgota ele é
  * reembaralhado, evitando repetir a palavra imediatamente anterior.
  */
@@ -94,15 +155,23 @@ export function drawWord(
   return { word, bag: next }
 }
 
-export function createRound({ names, words, bag, lastWord, entrosas, rng = Math.random }: RoundSetup): Round {
+export function createRound({
+  names,
+  words,
+  bag,
+  lastWord,
+  entrosas,
+  mode = 'classico',
+  rng = Math.random,
+}: RoundSetup): Round {
   const drawn = drawWord(words, bag, lastWord, rng)
-  const count = entrosaCount(names.length, entrosas)
-  const picked = new Set(shuffle(names.map((_, index) => index), rng).slice(0, count))
+  const roles = assignRoles(names.length, entrosas, mode, rng)
   const players: Player[] = names.map((name, id) => ({
     id,
     name,
-    entrosa: picked.has(id),
+    role: roles[id],
     score: 0,
+    eliminated: false,
   }))
   return {
     word: drawn.word,
@@ -113,30 +182,40 @@ export function createRound({ names, words, bag, lastWord, entrosas, rng = Math.
 }
 
 /**
- * Pontuação: a turma ganha +1 cada quando acusa um Entrosa; cada Entrosa que
- * escapa ganha +2; quem dá o palpite ganha +1 se acertar.
+ * Próxima rodada do modo assassino: nova palavra, mesmos papéis e eliminados,
+ * ordem sorteada só entre quem continua vivo.
  */
-export function scoreRound(players: readonly Player[], accusedId: number, guessCorrect: boolean): Outcome {
-  const entrosaIds = players.filter((player) => player.entrosa).map((player) => player.id)
+export function nextAssassinRound(
+  players: readonly Player[],
+  words: readonly string[],
+  bag: readonly string[],
+  lastWord?: string,
+  rng: Rng = Math.random,
+): Round {
+  const drawn = drawWord(words, bag, lastWord, rng)
+  const alive = players.filter((player) => !player.eliminated)
+  return {
+    word: drawn.word,
+    players: players.slice(),
+    order: shuffle(alive.map((player) => player.id), rng),
+    bag: drawn.bag,
+  }
+}
+
+/**
+ * Pontuação do modo clássico: turma ganha +1 cada quando acusa um Entrosa;
+ * cada Entrosa que escapa ganha +2.
+ */
+export function scoreRound(players: readonly Player[], accusedId: number): Outcome {
+  const entrosaIds = players.filter((player) => isEntrosa(player.role)).map((player) => player.id)
   const caught = entrosaIds.includes(accusedId)
-  const escaped = players.filter((player) => player.entrosa && player.id !== accusedId)
-  const guesser = escaped[0] ?? players.find((player) => player.entrosa) ?? null
-  const hit = guessCorrect && guesser !== null
   const deltas = players.map((player) => {
-    let delta = 0
-    if (player.entrosa) {
-      if (player.id !== accusedId) delta += 2
-      if (hit && player.id === guesser.id) delta += 1
-    } else if (caught) {
-      delta += 1
-    }
-    return delta
+    if (isEntrosa(player.role)) return player.id !== accusedId ? 2 : 0
+    return caught ? 1 : 0
   })
   return {
     accusedId,
     caught,
-    guesserId: guesser?.id ?? null,
-    guessCorrect: hit,
     crewWin: caught,
     deltas,
     entrosaIds,
@@ -147,20 +226,52 @@ export function applyScores(players: readonly Player[], deltas: readonly number[
   return players.map((player) => ({ ...player, score: player.score + (deltas[player.id] ?? 0) }))
 }
 
-/** Compara o palpite sem acento, caixa, pontuação ou espaço extra. */
-export function normalizeGuess(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+export function alivePlayers(players: readonly Player[]): Player[] {
+  return players.filter((player) => !player.eliminated)
 }
 
-export function guessMatches(guess: string, word: string): boolean {
-  const normalized = normalizeGuess(guess)
-  return normalized.length > 0 && normalized === normalizeGuess(word)
+/** Fim de jogo: Entrosa fora (turma vence) ou assassinos em maioria. */
+export function assassinStatus(players: readonly Player[]): EliminationStatus {
+  const alive = alivePlayers(players)
+  const assassins = alive.filter((player) => isEntrosa(player.role)).length
+  if (assassins === 0) return 'entrosa-out'
+  if (assassins >= alive.length - assassins) return 'entrosa-win'
+  return 'continue'
+}
+
+/**
+ * Aplica o voto do celular. `null` é voto nulo: ninguém sai e o jogo segue.
+ */
+export function eliminate(players: readonly Player[], accusedId: number | null): Elimination {
+  if (accusedId === null) {
+    return {
+      players: players.slice(),
+      skipped: true,
+      eliminatedId: null,
+      role: null,
+      status: assassinStatus(players),
+    }
+  }
+  const target = players.find((player) => player.id === accusedId)
+  if (!target || target.eliminated) {
+    return {
+      players: players.slice(),
+      skipped: true,
+      eliminatedId: null,
+      role: null,
+      status: assassinStatus(players),
+    }
+  }
+  const updated = players.map((player) =>
+    player.id === accusedId ? { ...player, eliminated: true } : { ...player },
+  )
+  return {
+    players: updated,
+    skipped: false,
+    eliminatedId: accusedId,
+    role: target.role,
+    status: assassinStatus(updated),
+  }
 }
 
 export function defaultNames(count: number): string[] {

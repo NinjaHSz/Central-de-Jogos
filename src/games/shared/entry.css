@@ -1,0 +1,10 @@
+/* Capa dos jogos novos: mesma estrutura da capa do Entrosa, com espaço para
+   títulos mais longos que a marca curtida dele. */
+
+.cover__hero .wordmark--hero {
+  max-width: 100%;
+  font-size: clamp(34px, 10.5vw, 58px);
+  line-height: 0.95;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import './styles.css'
+import '../entrosa/styles.css'
 import { PACKS, resolvePack, type Pack } from '../entrosa/data/packs'
-import { loadPacks } from '../entrosa/lib/store'
+import Entry from '../shared/Entry'
+import HistoryScreen from '../shared/HistoryScreen'
+import { pushUse } from '../shared/history'
+import { loadThemes } from '../shared/themes'
 import {
   addPoint,
   advanceTurn,
@@ -17,9 +21,11 @@ import Setup, { type SetupConfig } from './screens/Setup'
 import Summary from './screens/Summary'
 import Turn from './screens/Turn'
 
-type Phase = 'setup' | 'handoff' | 'turn' | 'summary' | 'board'
+type Phase = 'cover' | 'history' | 'setup' | 'handoff' | 'turn' | 'summary' | 'board'
 
 const PHASE_LABEL: Record<Phase, string> = {
+  cover: 'Capa',
+  history: 'Histórico de cartas',
   setup: 'Configuração da partida',
   handoff: 'Passe o celular',
   turn: 'Turno valendo',
@@ -31,15 +37,16 @@ export default function App() {
   const [packs, setPacks] = useState<Pack[]>(PACKS)
   const [setup, setSetup] = useState<SetupConfig | null>(null)
   const [match, setMatch] = useState<Match | null>(null)
-  const [phase, setPhase] = useState<Phase>('setup')
+  const [phase, setPhase] = useState<Phase>('cover')
   const [mode, setMode] = useState<TurnMode>('buttons')
   const [endsAt, setEndsAt] = useState(0)
   const [hits, setHits] = useState(0)
   const [passes, setPasses] = useState(0)
+  const [packName, setPackName] = useState('')
 
   useEffect(() => {
     let alive = true
-    void loadPacks().then((loaded) => {
+    void loadThemes('quem-sou-eu', PACKS).then((loaded) => {
       if (alive) setPacks(loaded)
     })
     return () => {
@@ -47,10 +54,17 @@ export default function App() {
     }
   }, [])
 
+  // Cada carta que aparece entra no histórico do aparelho.
+  useEffect(() => {
+    if (!match) return
+    pushUse('quem-sou-eu', match.word, packName)
+  }, [match?.word, packName])
+
   const startGame = useCallback(
     (config: SetupConfig) => {
       const pack = resolvePack(packs, config.pack)
       setSetup(config)
+      setPackName(pack.name)
       setMatch(
         createMatch({ names: config.names, seconds: config.seconds, words: pack.words }),
       )
@@ -63,8 +77,9 @@ export default function App() {
 
   const beginTurn = (nextMode: TurnMode) => {
     if (!match) return
+    const duration = match.seconds * 1000
     setMode(nextMode)
-    setEndsAt(Date.now() + match.seconds * 1000)
+    setEndsAt(duration > 0 ? Date.now() + duration : 0)
     setHits(0)
     setPasses(0)
     setPhase('turn')
@@ -106,7 +121,38 @@ export default function App() {
         {PHASE_LABEL[phase]}
       </p>
 
-      {phase === 'setup' && <Setup packs={packs} initial={setup} onStart={startGame} />}
+      {phase === 'cover' && (
+        <Entry
+          title="Quem sou eu?"
+          tagline="Celular na testa: o grupo responde só sim ou não."
+          onPlay={() => setPhase('setup')}
+          onHistory={() => setPhase('history')}
+        />
+      )}
+
+      {phase === 'history' && (
+        <HistoryScreen
+          game="quem-sou-eu"
+          title="Histórico de cartas"
+          empty="As cartas que saírem nas partidas aparecem aqui."
+          noun="palavras"
+          packs={packs}
+          onPacksChange={setPacks}
+          onBack={() => setPhase('cover')}
+        />
+      )}
+
+      {phase === 'setup' && (
+        <Setup
+          packs={packs}
+          initial={setup}
+          onStart={startGame}
+          onPackAdded={(pack) =>
+            setPacks((current) => [...current.filter((item) => item.slug !== pack.slug), pack])
+          }
+          onBack={() => setPhase('cover')}
+        />
+      )}
 
       {phase === 'handoff' && match && (
         <Handoff

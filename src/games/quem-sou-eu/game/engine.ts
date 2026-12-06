@@ -5,7 +5,8 @@ import { shuffle, type Rng } from '../../entrosa/game/engine'
 export const MIN_PLAYERS = 3
 export const MAX_PLAYERS = 12
 
-export const TURN_SECONDS = [60, 90, 120] as const
+// 0 = turno sem cronômetro, encerrado no botão.
+export const TURN_SECONDS = [0, 60, 90, 120] as const
 export type TurnSeconds = (typeof TURN_SECONDS)[number]
 
 /** Zona morta: perto da posição de descanso nada conta. */

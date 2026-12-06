@@ -1,6 +1,12 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import './styles.css'
-import { CASE_PACKS, resolveCasePack } from './data/cases'
+import '../entrosa/styles.css'
+import { resolvePack, type Pack } from '../entrosa/data/packs'
+import Entry from '../shared/Entry'
+import HistoryScreen from '../shared/HistoryScreen'
+import { pushUse } from '../shared/history'
+import { loadThemes } from '../shared/themes'
+import { CASE_PACKS } from './data/cases'
 import {
   advanceTurn,
   applyVerdict,
@@ -18,9 +24,11 @@ import Setup, { type SetupConfig } from './screens/Setup'
 import Trial from './screens/Trial'
 import Verdict from './screens/Verdict'
 
-type Phase = 'setup' | 'handoff' | 'reveal' | 'trial' | 'verdict' | 'board'
+type Phase = 'cover' | 'history' | 'setup' | 'handoff' | 'reveal' | 'trial' | 'verdict' | 'board'
 
 const PHASE_LABEL: Record<Phase, string> = {
+  cover: 'Capa',
+  history: 'Histórico de acusações',
   setup: 'Configuração do tribunal',
   handoff: 'Passe o celular',
   reveal: 'Acusação revelada',
@@ -30,30 +38,53 @@ const PHASE_LABEL: Record<Phase, string> = {
 }
 
 export default function App() {
+  const [packs, setPacks] = useState<Pack[]>(CASE_PACKS)
   const [setup, setSetup] = useState<SetupConfig | null>(null)
   const [match, setMatch] = useState<Match | null>(null)
-  const [phase, setPhase] = useState<Phase>('setup')
+  const [phase, setPhase] = useState<Phase>('cover')
   const [endsAt, setEndsAt] = useState(0)
   const [verdict, setVerdict] = useState<VerdictKind | null>(null)
+  const [packName, setPackName] = useState('')
 
-  const startGame = useCallback((config: SetupConfig) => {
-    const pack = resolveCasePack(CASE_PACKS, config.pack)
-    setSetup(config)
-    setMatch(
-      createMatch({
-        names: config.names,
-        mode: config.mode,
-        seconds: config.seconds,
-        cases: pack.cases,
-      }),
-    )
-    setVerdict(null)
-    setPhase('handoff')
+  useEffect(() => {
+    let alive = true
+    void loadThemes('a-resenha', CASE_PACKS).then((loaded) => {
+      if (alive) setPacks(loaded)
+    })
+    return () => {
+      alive = false
+    }
   }, [])
+
+  // Cada acusação que entra em julgamento fica no histórico do aparelho.
+  useEffect(() => {
+    if (!match) return
+    pushUse('a-resenha', match.accusation, packName)
+  }, [match?.accusation, packName])
+
+  const startGame = useCallback(
+    (config: SetupConfig) => {
+      const pack = resolvePack(packs, config.pack)
+      setSetup(config)
+      setPackName(pack.name)
+      setMatch(
+        createMatch({
+          names: config.names,
+          mode: config.mode,
+          seconds: config.seconds,
+          cases: pack.words,
+        }),
+      )
+      setVerdict(null)
+      setPhase('handoff')
+    },
+    [packs],
+  )
 
   const beginDefense = () => {
     if (!match) return
-    setEndsAt(Date.now() + match.seconds * 1000)
+    const duration = match.seconds * 1000
+    setEndsAt(duration > 0 ? Date.now() + duration : 0)
     setPhase('trial')
   }
 
@@ -98,7 +129,38 @@ export default function App() {
         {PHASE_LABEL[phase]}
       </p>
 
-      {phase === 'setup' && <Setup initial={setup} onStart={startGame} />}
+      {phase === 'cover' && (
+        <Entry
+          title="A Resenha"
+          tagline="Uma acusação, um réu e nenhuma piedade."
+          onPlay={() => setPhase('setup')}
+          onHistory={() => setPhase('history')}
+        />
+      )}
+
+      {phase === 'history' && (
+        <HistoryScreen
+          game="a-resenha"
+          title="Histórico de acusações"
+          empty="As acusações que saírem nos julgamentos aparecem aqui."
+          noun="acusações"
+          packs={packs}
+          onPacksChange={setPacks}
+          onBack={() => setPhase('cover')}
+        />
+      )}
+
+      {phase === 'setup' && (
+        <Setup
+          packs={packs}
+          initial={setup}
+          onStart={startGame}
+          onPackAdded={(pack) =>
+            setPacks((current) => [...current.filter((item) => item.slug !== pack.slug), pack])
+          }
+          onBack={() => setPhase('cover')}
+        />
+      )}
 
       {phase === 'handoff' && match && (
         <Handoff

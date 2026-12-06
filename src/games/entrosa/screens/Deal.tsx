@@ -1,19 +1,21 @@
 import { useEffect, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import Btn from '../../../design/Btn'
 import FlipCard from '../components/FlipCard'
-import type { Player } from '../game/engine'
+import { roleLabel, type Mode, type Player } from '../game/engine'
 
 type Props = {
   player: Player
   index: number
   total: number
   word: string
+  mode: Mode
   onNext: () => void
 }
 
-export default function Deal({ player, index, total, word, onNext }: Props) {
+export default function Deal({ player, index, total, word, mode, onNext }: Props) {
   const [held, setHeld] = useState(false)
   const [seen, setSeen] = useState(false)
+  const assassin = mode !== 'classico'
 
   useEffect(() => {
     const hide = () => setHeld(false)
@@ -82,7 +84,11 @@ export default function Deal({ player, index, total, word, onNext }: Props) {
         onBlur={hide}
       >
         <FlipCard flipped={held}>
-          {player.entrosa ? (
+          {assassin ? (
+            <span className={`deal__role deal__role--${player.role}`}>
+              {roleLabel(player.role)}
+            </span>
+          ) : player.role === 'entrosa' ? (
             <span className="deal__entrosa">Entrosa</span>
           ) : (
             <span className="deal__word">{word}</span>

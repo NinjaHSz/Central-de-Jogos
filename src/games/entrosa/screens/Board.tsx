@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Btn from '../../../design/Btn'
 import Stamp from '../components/Stamp'
-import type { Player } from '../game/engine'
+import { roleLabel, type Player } from '../game/engine'
 import type { GroupScore } from '../lib/store'
 import { hasSupabase } from '../lib/supabase'
 
@@ -45,7 +45,9 @@ function ScoreRow({ player, max }: { player: Player; max: number }) {
     <li className="board__row">
       <span className="board__name">
         {player.name}
-        {player.entrosa ? <span className="board__tag">entrosa</span> : null}
+        {player.role !== 'beta' ? (
+          <span className={`board__tag board__tag--${player.role}`}>{roleLabel(player.role)}</span>
+        ) : null}
       </span>
       <span className="board__bar" aria-hidden="true">
         <span className="board__fill" style={{ width: `${width}%` }} />

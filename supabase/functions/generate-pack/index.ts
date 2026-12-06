@@ -24,7 +24,7 @@ const cors = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
-type Body = { title?: unknown; description?: unknown; count?: unknown }
+type Body = { game?: unknown; title?: unknown; description?: unknown; count?: unknown }
 
 function reply(status: number, payload: unknown): Response {
   return new Response(JSON.stringify(payload), {
@@ -50,7 +50,7 @@ Deno.serve(async (req: Request) => {
 
   const brief = readBrief(body)
   if (!brief.ok) return reply(400, { error: brief.error })
-  const { title, description, count } = brief.brief
+  const { game, title, description, count } = brief.brief
 
   try {
     const response = await fetch(OPENROUTER_URL, {
@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
         model,
         temperature: TEMPERATURE,
         max_tokens: maxTokens(count),
-        messages: buildMessages(title, description, count),
+        messages: buildMessages(game, title, description, count),
       }),
       signal: AbortSignal.timeout(45_000),
     })

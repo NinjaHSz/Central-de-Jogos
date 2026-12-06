@@ -2,15 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import './styles.css'
 import { PACKS, resolvePack, type Pack } from './data/packs'
 import {
+  alivePlayers,
   applyScores,
   createRound,
   defaultNames,
+  eliminate,
   entrosaCount,
-  guessMatches,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  nextAssassinRound,
   scoreRound,
   type Config,
+  type Elimination,
+  type Mode,
   type Outcome,
   type Player,
 } from './game/engine'
@@ -21,12 +25,24 @@ import Board from './screens/Board'
 import Cover from './screens/Cover'
 import Deal from './screens/Deal'
 import History from './screens/History'
+import KillStart from './screens/KillStart'
+import Result from './screens/Result'
 import Reveal from './screens/Reveal'
 import Setup from './screens/Setup'
 import Talk from './screens/Talk'
 import Vote from './screens/Vote'
 
-type Phase = 'cover' | 'history' | 'setup' | 'deal' | 'talk' | 'vote' | 'reveal' | 'board'
+type Phase =
+  | 'cover'
+  | 'history'
+  | 'setup'
+  | 'deal'
+  | 'kill'
+  | 'talk'
+  | 'vote'
+  | 'result'
+  | 'reveal'
+  | 'board'
 
 type Match = {
   config: Config
@@ -41,8 +57,7 @@ type Match = {
   dealIndex: number
   endsAt: number
   accusedId: number
-  guess: string
-  guessDone: boolean
+  result: Elimination | null
   round: number
 }
 
@@ -53,7 +68,8 @@ const DEFAULT_CONFIG: Config = {
   entrosas: 1,
   pack: 'comida',
   minutes: 3,
-  lastChance: true,
+  mode: 'classico',
+  killSeconds: 60,
 }
 
 const PHASE_LABEL: Record<Phase, string> = {
@@ -61,11 +77,15 @@ const PHASE_LABEL: Record<Phase, string> = {
   history: 'Histórico de palavras',
   setup: 'Configuração da partida',
   deal: 'Distribuição das cartas',
+  kill: 'Tempo de Kill',
   talk: 'Discussão',
   vote: 'Votação',
+  result: 'Resultado da votação',
   reveal: 'Revelação',
   board: 'Placar',
 }
+
+const MODES: Mode[] = ['classico', 'assassino', 'dupla']
 
 function readPrefs(): { config: Config; group: string } {
   try {
@@ -77,6 +97,11 @@ function readPrefs(): { config: Config; group: string } {
       ...merged,
       players: Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Number(merged.players) || DEFAULT_CONFIG.players)),
       minutes: [0, 2, 3, 5].includes(merged.minutes) ? merged.minutes : DEFAULT_CONFIG.minutes,
+      mode: MODES.includes(merged.mode as Mode) ? (merged.mode as Mode) : DEFAULT_CONFIG.mode,
+      killSeconds:
+        Number(merged.killSeconds) >= 10
+          ? Math.min(900, Math.round(Number(merged.killSeconds)))
+          : DEFAULT_CONFIG.killSeconds,
     }
     config.entrosas = entrosaCount(config.players, Number(merged.entrosas) || 1)
     return { config, group: typeof saved.group === 'string' ? saved.group : '' }
@@ -128,6 +153,7 @@ export default function App() {
         words: pack.words,
         bag: [],
         entrosas: nextConfig.entrosas,
+        mode: nextConfig.mode,
       })
       setConfig(nextConfig)
       setGroup(nextGroup)
@@ -147,8 +173,7 @@ export default function App() {
         dealIndex: 0,
         endsAt: 0,
         accusedId: -1,
-        guess: '',
-        guessDone: false,
+        result: null,
         round: 1,
       })
       setPhase('deal')
@@ -156,32 +181,66 @@ export default function App() {
     [packs],
   )
 
+  const assassinMode = match !== null && match.config.mode !== 'classico'
+
   const outcome: Outcome | null = useMemo(() => {
     if (!match || match.accusedId < 0) return null
-    const correct = match.guessDone && guessMatches(match.guess, match.word)
-    return scoreRound(match.players, match.accusedId, correct)
+    return scoreRound(match.players, match.accusedId)
   }, [match])
 
   const nextDeal = () => {
     if (!match) return
-    if (match.dealIndex + 1 < match.players.length) {
+    const alive = alivePlayers(match.players)
+    if (match.dealIndex + 1 < alive.length) {
       setMatch({ ...match, dealIndex: match.dealIndex + 1 })
       return
     }
-    const endsAt = match.config.minutes > 0 ? Date.now() + match.config.minutes * 60_000 : 0
-    setMatch({ ...match, endsAt })
+    if (match.config.mode === 'classico') {
+      const endsAt = match.config.minutes > 0 ? Date.now() + match.config.minutes * 60_000 : 0
+      setMatch({ ...match, endsAt })
+      setPhase('talk')
+      return
+    }
+    setMatch({ ...match, endsAt: 0 })
+    setPhase('kill')
+  }
+
+  const startKill = () => {
+    if (!match) return
+    setMatch({ ...match, endsAt: Date.now() + match.config.killSeconds * 1000 })
     setPhase('talk')
   }
 
   const accuse = (id: number) => {
     if (!match) return
-    setMatch({ ...match, accusedId: id, guess: '', guessDone: false })
+    setMatch({ ...match, accusedId: id })
     setPhase('reveal')
   }
 
-  const submitGuess = (value: string) => {
+  const settleVote = (id: number | null) => {
     if (!match) return
-    setMatch({ ...match, guess: value, guessDone: true })
+    const result = eliminate(match.players, id)
+    if (result.status !== 'continue') {
+      setMatch({ ...match, players: result.players, result })
+      setPhase('result')
+      return
+    }
+    // Jogo continua: papéis são fixos, então não redistribui cartas.
+    const round = nextAssassinRound(result.players, match.words, match.bag, match.word)
+    pushWord(round.word, match.packName)
+    setMatch({
+      ...match,
+      players: result.players,
+      word: round.word,
+      order: round.order,
+      bag: round.bag,
+      dealIndex: 0,
+      endsAt: 0,
+      accusedId: -1,
+      result: null,
+      round: match.round + 1,
+    })
+    setPhase('kill')
   }
 
   const showBoard = () => {
@@ -192,21 +251,39 @@ export default function App() {
       group: match.group,
       pack: match.packSlug,
       players: match.players.length,
-      entrosas: match.players.filter((player) => player.entrosa).length,
+      entrosas: match.players.filter((player) => player.role === 'entrosa').length,
       caught: outcome.caught,
-      guessCorrect: outcome.guessCorrect,
+      guessCorrect: false,
     })
     void refreshScore(match.group)
   }
 
   const nextRound = () => {
     if (!match) return
+    if (match.config.mode !== 'classico') {
+      const round = nextAssassinRound(match.players, match.words, match.bag, match.word)
+      pushWord(round.word, match.packName)
+      setMatch({
+        ...match,
+        word: round.word,
+        order: round.order,
+        bag: round.bag,
+        dealIndex: 0,
+        endsAt: 0,
+        accusedId: -1,
+        result: null,
+        round: match.round + 1,
+      })
+      setPhase('deal')
+      return
+    }
     const round = createRound({
       names: match.players.map((player) => player.name),
       words: match.words,
       bag: match.bag,
       lastWord: match.word,
       entrosas: match.config.entrosas,
+      mode: 'classico',
     })
     pushWord(round.word, match.packName)
     const players = round.players.map((player, index) => ({
@@ -222,8 +299,7 @@ export default function App() {
       dealIndex: 0,
       endsAt: 0,
       accusedId: -1,
-      guess: '',
-      guessDone: false,
+      result: null,
       round: match.round + 1,
     })
     setScores(null)
@@ -235,7 +311,8 @@ export default function App() {
     setPhase('setup')
   }
 
-  const dealing = match?.players[match.dealIndex]
+  const alive = match ? alivePlayers(match.players) : []
+  const dealing = match ? alive[match.dealIndex] : undefined
 
   return (
     <main className="app">
@@ -259,12 +336,21 @@ export default function App() {
       )}
       {phase === 'deal' && match && dealing && (
         <Deal
-          key={match.dealIndex}
+          key={`${match.round}-${match.dealIndex}`}
           player={dealing}
           index={match.dealIndex}
-          total={match.players.length}
+          total={alive.length}
           word={match.word}
+          mode={match.config.mode}
           onNext={nextDeal}
+        />
+      )}
+      {phase === 'kill' && match && (
+        <KillStart
+          seconds={match.config.killSeconds}
+          mode={match.config.mode === 'dupla' ? 'dupla' : 'assassino'}
+          round={match.round}
+          onStart={startKill}
         />
       )}
       {phase === 'talk' && match && (
@@ -272,21 +358,40 @@ export default function App() {
           players={match.players}
           order={match.order}
           endsAt={match.endsAt}
-          minutes={match.config.minutes}
+          seconds={
+            match.config.mode === 'classico'
+              ? match.config.minutes * 60
+              : match.config.killSeconds
+          }
+          mode={match.config.mode}
           onVote={() => setPhase('vote')}
         />
       )}
-      {phase === 'vote' && match && <Vote players={match.players} onConfirm={accuse} />}
+      {phase === 'vote' && match && (
+        <Vote
+          players={assassinMode ? alivePlayers(match.players) : match.players}
+          allowNull={assassinMode}
+          onConfirm={(id) => {
+            if (assassinMode) settleVote(id)
+            else if (id !== null) accuse(id)
+          }}
+        />
+      )}
+      {phase === 'result' && match && match.result && (
+        <Result
+          players={match.players}
+          result={match.result}
+          round={match.round}
+          onNext={nextRound}
+          onNewGame={newGame}
+        />
+      )}
       {phase === 'reveal' && match && outcome && (
         <Reveal
           players={match.players}
           word={match.word}
           accusedId={match.accusedId}
           outcome={outcome}
-          lastChance={match.config.lastChance}
-          guess={match.guess}
-          guessDone={match.guessDone}
-          onGuess={submitGuess}
           onBoard={showBoard}
         />
       )}

@@ -7,6 +7,9 @@ type Props = {
   min: number
   max: number
   onChange: (names: string[]) => void
+  /** Nome da turma controlado pelo jogo (o Entrosa usa como placar). */
+  team?: string
+  onTeam?: (name: string) => void
 }
 
 function move<T>(list: readonly T[], from: number, to: number): T[] {
@@ -20,8 +23,13 @@ function move<T>(list: readonly T[], from: number, to: number): T[] {
  * Turma + jogadores usados por todos os jogos de um celular só: salva a lista
  * de nomes no aparelho e deixa arrastar as linhas para mudar a ordem.
  */
-export default function PlayerRoster({ names, min, max, onChange }: Props) {
-  const [teamName, setTeamName] = useState('')
+export default function PlayerRoster({ names, min, max, onChange, team, onTeam }: Props) {
+  const [localTeam, setLocalTeam] = useState('')
+  const teamName = team ?? localTeam
+  const setTeamName = (value: string) => {
+    if (onTeam) onTeam(value)
+    else setLocalTeam(value)
+  }
   const [presets, setPresets] = useState<Preset[]>(loadPresets)
   const [justSaved, setJustSaved] = useState(false)
   const [dragIndex, setDragIndex] = useState<number | null>(null)

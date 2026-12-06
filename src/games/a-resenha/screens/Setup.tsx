@@ -2,8 +2,10 @@ import { useState } from 'react'
 import Btn from '../../../design/Btn'
 import Chips from '../../../design/Chips'
 import Segmented from '../../../design/Segmented'
+import AiPackDialog from '../../shared/AiPackDialog'
 import PlayerRoster from '../../shared/PlayerRoster'
-import BackLink from '../components/BackLink'
+import { makeTheme, saveTheme } from '../../shared/themes'
+import type { Pack } from '../../entrosa/data/packs'
 import { CASE_PACKS, RANDOM_CASE_SLUG } from '../data/cases'
 import {
   DEFENSE_SECONDS,
@@ -22,24 +24,30 @@ export type SetupConfig = {
 }
 
 type Props = {
+  packs: Pack[]
   initial: SetupConfig | null
   onStart: (config: SetupConfig) => void
+  onPackAdded: (pack: Pack) => void
+  onBack: () => void
 }
 
 const TIME_LABEL: Record<DefenseSeconds, string> = {
+  0: 'Sem tempo',
   45: '45s',
   60: '1 min',
   90: '1:30',
 }
 
-export default function Setup({ initial, onStart }: Props) {
+export default function Setup({ packs, initial, onStart, onPackAdded, onBack }: Props) {
   const [names, setNames] = useState<string[]>(() => initial?.names ?? defaultNames(4))
   const [mode, setMode] = useState<Mode>(initial?.mode ?? 'solo')
   const [seconds, setSeconds] = useState<DefenseSeconds>(initial?.seconds ?? 60)
   const [pack, setPack] = useState(initial?.pack ?? CASE_PACKS[0].slug)
+  const [aiOpen, setAiOpen] = useState(false)
+  const [note, setNote] = useState('')
 
   const packOptions = [
-    ...CASE_PACKS.map((item) => ({ value: item.slug, label: item.name })),
+    ...packs.map((item) => ({ value: item.slug, label: item.name })),
     { value: RANDOM_CASE_SLUG, label: 'Aleatório' },
   ]
 
@@ -52,10 +60,30 @@ export default function Setup({ initial, onStart }: Props) {
     })
   }
 
+  const createPack = (result: { title: string; words: string[] }) => {
+    const created = makeTheme('a-resenha', packs, result.title, result.words)
+    setAiOpen(false)
+    if (!created) {
+      setNote('A IA devolveu um pacote vazio. Tente de novo.')
+      return
+    }
+    onPackAdded(created)
+    setPack(created.slug)
+    void saveTheme('a-resenha', created).then((reply) => {
+      setNote(
+        reply.ok
+          ? `“${created.name}” salvo no Supabase.`
+          : `“${created.name}” vale só nesta partida: ${reply.reason}`,
+      )
+    })
+  }
+
   return (
     <section className="screen screen--ars">
       <header className="screen__head">
-        <BackLink />
+        <button type="button" className="link" onClick={onBack}>
+          Voltar
+        </button>
         <h1 className="title">A Resenha</h1>
         <p className="muted">
           Um acusado, uma situação absurda e o grupo inteiro atacando. Sobreviva ao julgamento.
@@ -63,12 +91,7 @@ export default function Setup({ initial, onStart }: Props) {
       </header>
 
       <div className="panel">
-        <PlayerRoster
-          names={names}
-          min={MIN_PLAYERS}
-          max={MAX_PLAYERS}
-          onChange={setNames}
-        />
+        <PlayerRoster names={names} min={MIN_PLAYERS} max={MAX_PLAYERS} onChange={setNames} />
 
         <Chips
           label="Modo de julgamento"
@@ -90,6 +113,18 @@ export default function Setup({ initial, onStart }: Props) {
           options={packOptions}
           value={pack}
           onChange={(value) => setPack(value)}
+          note={note}
+          action={
+            <button
+              type="button"
+              className="chip-add"
+              aria-label="Criar pacote de acusações com IA"
+              title="Criar pacote com IA"
+              onClick={() => setAiOpen(true)}
+            >
+              +
+            </button>
+          }
         />
 
         <Segmented
@@ -105,6 +140,15 @@ export default function Setup({ initial, onStart }: Props) {
           Abrir o tribunal
         </Btn>
       </div>
+
+      {aiOpen ? (
+        <AiPackDialog
+          game="a-resenha"
+          noun="acusações"
+          onCreate={createPack}
+          onClose={() => setAiOpen(false)}
+        />
+      ) : null}
     </section>
   )
 }

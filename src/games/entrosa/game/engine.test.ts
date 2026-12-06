@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  alivePlayers,
   applyScores,
+  assignRoles,
   createRound,
   drawWord,
+  eliminate,
   entrosaCount,
-  guessMatches,
-  normalizeGuess,
+  nextAssassinRound,
   scoreRound,
   shuffle,
   type Player,
@@ -17,8 +19,14 @@ function names(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `Jogador ${index + 1}`)
 }
 
-function crewAndEntrosa(entrosas: number): Player[] {
-  return names(5).map((name, id) => ({ id, name, entrosa: id < entrosas, score: 0 }))
+function playersWith(roles: Player['role'][]): Player[] {
+  return roles.map((role, id) => ({
+    id,
+    name: `Jogador ${id + 1}`,
+    role,
+    score: 0,
+    eliminated: false,
+  }))
 }
 
 describe('papéis', () => {
@@ -31,15 +39,36 @@ describe('papéis', () => {
     expect(entrosaCount(12, 0)).toBe(1)
   })
 
-  test('a rodada distribui exatamente o número de Entrosas pedido', () => {
+  test('a rodada clássica distribui exatamente o número de Entrosas pedido', () => {
     const small = createRound({ names: names(3), words: WORDS, bag: [], entrosas: 2 })
-    expect(small.players.filter((player) => player.entrosa)).toHaveLength(1)
+    expect(small.players.filter((player) => player.role === 'entrosa')).toHaveLength(1)
 
     const big = createRound({ names: names(6), words: WORDS, bag: [], entrosas: 2 })
-    expect(big.players.filter((player) => player.entrosa)).toHaveLength(2)
+    expect(big.players.filter((player) => player.role === 'entrosa')).toHaveLength(2)
 
     const full = createRound({ names: names(12), words: WORDS, bag: [], entrosas: 1 })
-    expect(full.players.filter((player) => player.entrosa)).toHaveLength(1)
+    expect(full.players.filter((player) => player.role === 'entrosa')).toHaveLength(1)
+    expect(full.players.filter((player) => player.role === 'resenha')).toHaveLength(0)
+  })
+
+  test('modo dupla soma uma Resenha sem roubar vaga de Beta', () => {
+    const round = createRound({
+      names: names(5),
+      words: WORDS,
+      bag: [],
+      entrosas: 1,
+      mode: 'dupla',
+    })
+    expect(round.players.filter((player) => player.role === 'entrosa')).toHaveLength(1)
+    expect(round.players.filter((player) => player.role === 'resenha')).toHaveLength(1)
+    expect(round.players.filter((player) => player.role === 'beta')).toHaveLength(3)
+  })
+
+  test('dois Entrosas no modo dupla continuam valendo', () => {
+    const roles = assignRoles(6, 2, 'dupla')
+    expect(roles.filter((role) => role === 'entrosa')).toHaveLength(2)
+    expect(roles.filter((role) => role === 'resenha')).toHaveLength(1)
+    expect(roles.filter((role) => role === 'beta')).toHaveLength(3)
   })
 
   test('a ordem de dica tem todos os jogadores uma vez', () => {
@@ -72,48 +101,85 @@ describe('baralho', () => {
       expect(third.word).not.toBe(second.word)
     }
   })
+
+  test('rodada do assassino mantém papéis e zera só a ordem dos vivos', () => {
+    const base = playersWith(['entrosa', 'beta', 'beta', 'resenha'])
+    base[1].eliminated = true
+    const round = nextAssassinRound(base, WORDS, [], undefined)
+    expect(round.players.map((player) => player.role)).toEqual([
+      'entrosa',
+      'beta',
+      'beta',
+      'resenha',
+    ])
+    expect(round.players[1].eliminated).toBe(true)
+    expect(round.order.slice().sort()).toEqual([0, 2, 3])
+  })
 })
 
-describe('pontuação', () => {
+describe('pontuação clássica', () => {
   test('turma acerta: +1 para cada jogador que não é Entrosa', () => {
-    const players = crewAndEntrosa(1)
-    const outcome = scoreRound(players, 0, false)
+    const players = playersWith(['entrosa', 'beta', 'beta', 'beta', 'beta'])
+    const outcome = scoreRound(players, 0)
     expect(outcome.caught).toBe(true)
     expect(outcome.crewWin).toBe(true)
     expect(outcome.deltas).toEqual([0, 1, 1, 1, 1])
   })
 
   test('Entrosa escapa: +2 para ele, turma fica zerada', () => {
-    const players = crewAndEntrosa(1)
-    const outcome = scoreRound(players, 1, false)
+    const players = playersWith(['entrosa', 'beta', 'beta', 'beta', 'beta'])
+    const outcome = scoreRound(players, 1)
     expect(outcome.caught).toBe(false)
     expect(outcome.crewWin).toBe(false)
     expect(outcome.deltas).toEqual([2, 0, 0, 0, 0])
-    expect(outcome.guesserId).toBe(0)
-  })
-
-  test('palpite certo soma +1 para quem palpitou', () => {
-    const players = crewAndEntrosa(1)
-    const outcome = scoreRound(players, 1, true)
-    expect(outcome.guessCorrect).toBe(true)
-    expect(outcome.deltas).toEqual([3, 0, 0, 0, 0])
   })
 
   test('placar acumula entre rodadas', () => {
-    const players = crewAndEntrosa(1)
-    const scored = applyScores(players, scoreRound(players, 1, false).deltas)
-    const again = applyScores(scored, scoreRound(scored, 0, false).deltas)
+    const players = playersWith(['entrosa', 'beta', 'beta', 'beta', 'beta'])
+    const scored = applyScores(players, scoreRound(players, 1).deltas)
+    const again = applyScores(scored, scoreRound(scored, 0).deltas)
     expect(again.map((player) => player.score)).toEqual([2, 1, 1, 1, 1])
   })
 })
 
-describe('palpite', () => {
-  test('ignora acento, caixa e espaço extra', () => {
-    expect(normalizeGuess('  Pão   de Açúcar ')).toBe('pao de acucar')
-    expect(guessMatches('  Pão   de Açúcar ', 'pão de açúcar')).toBe(true)
-    expect(guessMatches('PAO DE ACUCAR', 'Pão de Açúcar')).toBe(true)
-    expect(guessMatches('pao', 'pão de queijo')).toBe(false)
-    expect(guessMatches('   ', 'pizza')).toBe(false)
+describe('eliminação do assassino', () => {
+  test('voto nulo não tira ninguém e o jogo continua', () => {
+    const players = playersWith(['entrosa', 'beta', 'beta', 'beta', 'beta'])
+    const result = eliminate(players, null)
+    expect(result.skipped).toBe(true)
+    expect(result.status).toBe('continue')
+    expect(alivePlayers(result.players)).toHaveLength(5)
+  })
+
+  test('Beta fora: jogo continua e ninguém revela o Entrosa', () => {
+    const players = playersWith(['entrosa', 'beta', 'beta', 'beta', 'beta'])
+    const result = eliminate(players, 1)
+    expect(result.skipped).toBe(false)
+    expect(result.role).toBe('beta')
+    expect(result.status).toBe('continue')
+    expect(result.players[1].eliminated).toBe(true)
+  })
+
+  test('Entrosa fora: jogo acaba', () => {
+    const players = playersWith(['entrosa', 'beta', 'beta', 'beta', 'beta'])
+    const result = eliminate(players, 0)
+    expect(result.status).toBe('entrosa-out')
+    expect(result.role).toBe('entrosa')
+  })
+
+  test('assassinos em maioria: Entrosa vence', () => {
+    const players = playersWith(['entrosa', 'beta', 'beta'])
+    players[1].eliminated = true
+    players[2].eliminated = true
+    const result = eliminate(players, null)
+    expect(result.status).toBe('entrosa-win')
+  })
+
+  test('Resenha fora não encerra o jogo', () => {
+    const players = playersWith(['entrosa', 'resenha', 'beta', 'beta', 'beta'])
+    const result = eliminate(players, 1)
+    expect(result.role).toBe('resenha')
+    expect(result.status).toBe('continue')
   })
 })
 

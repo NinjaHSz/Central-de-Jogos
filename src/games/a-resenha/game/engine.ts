@@ -5,7 +5,8 @@ import { shuffle, type Rng } from '../../entrosa/game/engine'
 export const MIN_PLAYERS = 3
 export const MAX_PLAYERS = 12
 
-export const DEFENSE_SECONDS = [45, 60, 90] as const
+// 0 = defesa sem cronômetro, encerrada pela plateia.
+export const DEFENSE_SECONDS = [0, 45, 60, 90] as const
 export type DefenseSeconds = (typeof DEFENSE_SECONDS)[number]
 
 export const ACCUSED_POINTS = 2

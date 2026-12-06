@@ -124,7 +124,7 @@ export default function Turn({
         <span className="qse__mode">{mode === 'tilt' ? 'Inclinar' : 'Tocando'}</span>
       </header>
 
-      <Timer endsAt={endsAt} totalMs={totalMs} onTimeUp={onTimeUp} />
+      {totalMs > 0 ? <Timer endsAt={endsAt} totalMs={totalMs} onTimeUp={onTimeUp} /> : null}
 
       <div className="qse__card">
         <span className="qse__word">{word || '—'}</span>
@@ -150,6 +150,12 @@ export default function Turn({
           Passei
         </Btn>
       </div>
+
+      {totalMs === 0 ? (
+        <Btn variant="ghost" block onClick={onTimeUp}>
+          Encerrar turno
+        </Btn>
+      ) : null}
 
       <p className="qse__sr" aria-live="polite">
         {flash === 'hit' ? 'Acertou' : flash === 'pass' ? 'Passei' : ''}
