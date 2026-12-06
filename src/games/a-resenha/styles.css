@@ -1,0 +1,488 @@
+/* Estilos do "A Resenha". Tokens e primitivos vêm de src/design/base.css;
+   campo, chip, segmentado e cronômetro são repetidos aqui escopados em
+   .screen--ars para não tocar no CSS do Entrosa. */
+
+.screen--ars {
+  gap: 18px;
+}
+
+.screen--ars .field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.screen--ars .field__label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.screen--ars .input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--card);
+  font-size: 16px;
+  transition:
+    background-color 220ms var(--emphasized),
+    transform 240ms var(--spring);
+}
+
+.screen--ars .input:focus {
+  background: var(--surface-strong);
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.screen--ars .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.screen--ars .chip {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--card);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--emphasized),
+    color 200ms var(--emphasized),
+    transform 240ms var(--spring);
+}
+
+.screen--ars .chip:active {
+  transform: scale(0.95);
+}
+
+.screen--ars .chip.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  animation: ars-pop 340ms var(--spring);
+}
+
+.screen--ars .segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.screen--ars .segmented__item {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--emphasized),
+    color 200ms var(--emphasized),
+    transform 240ms var(--spring);
+}
+
+.screen--ars .segmented__item:active {
+  transform: scale(0.95);
+}
+
+.screen--ars .segmented__item.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* ---------- regras ---------- */
+
+.ars__rules {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--card);
+  font-size: 15px;
+}
+
+.ars__rules li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+
+.ars__step {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- auto de acusação ---------- */
+
+.ars__case {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--card-ink);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.ars__case::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    transparent 0 27px,
+    rgba(26, 18, 22, 0.055) 27px 28px
+  );
+}
+
+.ars__case-label {
+  position: relative;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(26, 18, 22, 0.5);
+}
+
+.ars__case-text {
+  position: relative;
+  font-size: clamp(21px, 5.6vw, 27px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+}
+
+.ars__case--compact {
+  padding: 18px 16px;
+}
+
+.ars__case--compact .ars__case-text {
+  font-size: clamp(17px, 4.6vw, 21px);
+  line-height: 1.24;
+}
+
+.ars__role {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ars__role-mark {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.ars__role.is-solo .ars__role-mark {
+  background: var(--surface-strong);
+  color: var(--card);
+}
+
+.ars__role-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ars__role-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ars__role-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- julgamento ---------- */
+
+.screen--ars-trial {
+  gap: 14px;
+}
+
+.ars__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ars__pill {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 62%;
+}
+
+.ars__attack {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.screen--ars .timer {
+  text-align: center;
+}
+
+.screen--ars .timer__clock {
+  font-size: clamp(48px, 14vw, 76px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+.screen--ars .timer__track {
+  height: 4px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: rgba(244, 235, 221, 0.12);
+  overflow: hidden;
+}
+
+.screen--ars .timer__bar {
+  height: 100%;
+  background: var(--accent);
+  transition:
+    width 250ms linear,
+    background-color 160ms var(--emphasized);
+}
+
+.screen--ars .timer.is-urgent .timer__clock {
+  color: var(--stamp);
+  animation: ars-pulse 1s ease-in-out infinite;
+}
+
+.screen--ars .timer.is-urgent .timer__bar {
+  background: var(--stamp);
+}
+
+/* ---------- veredito ---------- */
+
+.ars__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.ars__absolve {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.ars__convict {
+  background: var(--stamp);
+  color: var(--card-ink);
+}
+
+.ars__convict:hover {
+  background: var(--stamp-deep);
+  color: var(--card);
+}
+
+.ars__stamp {
+  padding: 22px 16px;
+  border-radius: var(--radius-lg);
+  text-align: center;
+  font-size: clamp(34px, 11vw, 54px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  text-transform: uppercase;
+  animation: ars-stamp-in 460ms var(--spring) both;
+}
+
+.ars__stamp.is-absolvido {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.ars__stamp.is-culpado {
+  background: var(--stamp);
+  color: var(--card-ink);
+}
+
+.ars__points {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ars__point {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ars__point strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- placar ---------- */
+
+.ars__board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ars__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  animation: ars-row-in 320ms var(--spring) both;
+}
+
+.ars__row.is-first {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.ars__rank {
+  width: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.ars__pname {
+  flex: 1;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ars__pscore {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+/* ---------- acessibilidade e animações ---------- */
+
+.ars__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes ars-pop {
+  0% {
+    transform: scale(0.92);
+  }
+  60% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ars-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ars-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes ars-stamp-in {
+  from {
+    opacity: 0;
+    transform: scale(1.25) rotate(-3deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}

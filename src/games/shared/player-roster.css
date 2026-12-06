@@ -1,0 +1,196 @@
+/* Turma salva e lista de jogadores: mesmo visual em todos os jogos.
+   Os campos e chips continuam vindo do CSS de cada jogo. */
+
+.preset {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.preset .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.preset__save {
+  flex: none;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-strong);
+  color: var(--card);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--emphasized),
+    transform 240ms var(--spring);
+}
+
+.preset__save:active {
+  transform: scale(0.94);
+}
+
+.preset__hint {
+  font-size: 13px;
+}
+
+.preset__note {
+  min-height: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.presets__item {
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+  animation: roster-pop 340ms var(--spring) both;
+}
+
+.presets__load {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  border: 0;
+  background: none;
+  color: var(--card);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.presets__count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.presets__drop {
+  width: 38px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.presets__drop:hover {
+  color: var(--stamp);
+}
+
+.players {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.players__row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  gap: 6px;
+  align-items: center;
+  padding: 2px;
+  border-radius: 12px;
+  transition:
+    background-color 180ms var(--emphasized),
+    transform 300ms var(--spring);
+}
+
+.players__row.is-dragging {
+  background: var(--surface-strong);
+  transform: scale(1.015);
+}
+
+.drag {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 19px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.drag:active {
+  cursor: grabbing;
+  background: var(--surface);
+}
+
+.players__remove {
+  width: 40px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--emphasized),
+    transform 240ms var(--spring);
+}
+
+.players__remove:active {
+  transform: scale(0.92);
+}
+
+.players__remove:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.players__add {
+  min-height: 44px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--card);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--emphasized),
+    transform 240ms var(--spring);
+}
+
+.players__add:active {
+  transform: scale(0.98);
+}
+
+.players__add:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@keyframes roster-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
