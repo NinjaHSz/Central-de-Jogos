@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import Btn from '../../../design/Btn'
 import Segmented from '../../../design/Segmented'
 import {
@@ -64,7 +65,10 @@ export default function NewPackDialog({ onClose, onCreate }: Props) {
     if (!busy) onClose()
   }
 
-  return (
+  // Portal: o .screen tem transform de entrada, e um ancestral com transform
+  // faz o position: fixed se medir pela página (no PC o modal nascia fora da
+  // tela). No body ele volta a ser relativo à viewport.
+  return createPortal(
     <div
       className="overlay"
       role="presentation"
@@ -145,6 +149,7 @@ export default function NewPackDialog({ onClose, onCreate }: Props) {
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

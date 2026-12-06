@@ -253,10 +253,84 @@
 /* ---------- capa ---------- */
 
 .screen--cover {
+  --ball: min(62vw, 240px);
   position: relative;
   justify-content: center;
   align-items: center;
   gap: 0;
+}
+
+/* O buraco em volta da bola: um aro escuro com a bola encostada no fundo e um
+   vão pequeno entre as duas bordas. O rótulo do histórico fica no aro de cima. */
+.cover__hole {
+  position: relative;
+  width: calc(var(--ball) + 72px);
+  aspect-ratio: 1;
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  padding-bottom: 18px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 4%, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.38) 58%, transparent 72%),
+    var(--bg-raised);
+  box-shadow:
+    inset 0 22px 44px rgba(0, 0, 0, 0.72),
+    inset 0 -6px 20px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.hole__history {
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 180ms var(--emphasized);
+}
+
+.hole__history:hover {
+  color: var(--card);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.history__word {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.history__pack {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .cover__hero {
@@ -282,7 +356,7 @@
 .play {
   position: relative;
   margin: 0;
-  width: min(62vw, 240px);
+  width: var(--ball);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -1188,8 +1262,8 @@
     font-size: clamp(44px, 16vw, 64px);
   }
 
-  .play {
-    width: min(48vw, 180px);
+  .screen--cover {
+    --ball: min(48vw, 180px);
   }
 }
 

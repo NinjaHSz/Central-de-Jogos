@@ -14,21 +14,24 @@ import {
   type Outcome,
   type Player,
 } from './game/engine'
+import { pushWord } from './lib/history'
 import { groupScore, loadPacks, recordRound, type GroupScore } from './lib/store'
 import Board from './screens/Board'
 import Cover from './screens/Cover'
 import Deal from './screens/Deal'
+import History from './screens/History'
 import Reveal from './screens/Reveal'
 import Setup from './screens/Setup'
 import Talk from './screens/Talk'
 import Vote from './screens/Vote'
 
-type Phase = 'cover' | 'setup' | 'deal' | 'talk' | 'vote' | 'reveal' | 'board'
+type Phase = 'cover' | 'history' | 'setup' | 'deal' | 'talk' | 'vote' | 'reveal' | 'board'
 
 type Match = {
   config: Config
   group: string
   packSlug: string
+  packName: string
   words: string[]
   word: string
   players: Player[]
@@ -54,6 +57,7 @@ const DEFAULT_CONFIG: Config = {
 
 const PHASE_LABEL: Record<Phase, string> = {
   cover: 'Capa',
+  history: 'Histórico de palavras',
   setup: 'Configuração da partida',
   deal: 'Distribuição das cartas',
   talk: 'Discussão',
@@ -128,10 +132,12 @@ export default function App() {
       setGroup(nextGroup)
       setScores(null)
       savePrefs(nextConfig, nextGroup)
+      pushWord(round.word, pack.name)
       setMatch({
         config: nextConfig,
         group: nextGroup,
         packSlug: pack.slug,
+        packName: pack.name,
         words: pack.words,
         word: round.word,
         players: round.players,
@@ -201,6 +207,7 @@ export default function App() {
       lastWord: match.word,
       entrosas: match.config.entrosas,
     })
+    pushWord(round.word, match.packName)
     const players = round.players.map((player, index) => ({
       ...player,
       score: match.players[index]?.score ?? 0,
@@ -235,7 +242,10 @@ export default function App() {
         {PHASE_LABEL[phase]}
       </p>
 
-      {phase === 'cover' && <Cover onPlay={() => setPhase('setup')} />}
+      {phase === 'cover' && (
+        <Cover onPlay={() => setPhase('setup')} onHistory={() => setPhase('history')} />
+      )}
+      {phase === 'history' && <History onBack={() => setPhase('cover')} />}
       {phase === 'setup' && (
         <Setup
           config={config}

@@ -44,11 +44,13 @@ export default function Setup({ config, group, packs, onPackAdded, onStart, onBa
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [packDialog, setPackDialog] = useState(false)
   const [packNote, setPackNote] = useState('')
+  const [rolling, setRolling] = useState(false)
 
   const rows = useRef<Array<HTMLDivElement | null>>([])
   const dragFrom = useRef<number | null>(null)
   const flash = useRef<number | undefined>(undefined)
   const packFlash = useRef<number | undefined>(undefined)
+  const rollTimer = useRef<number | undefined>(undefined)
 
   const maxEntrosas = names.length >= PLAYERS_FOR_TWO_ENTROSAS ? 2 : 1
 
@@ -66,6 +68,7 @@ export default function Setup({ config, group, packs, onPackAdded, onStart, onBa
     () => () => {
       window.clearTimeout(flash.current)
       window.clearTimeout(packFlash.current)
+      window.clearInterval(rollTimer.current)
     },
     [],
   )
@@ -152,8 +155,42 @@ export default function Setup({ config, group, packs, onPackAdded, onStart, onBa
     packFlash.current = window.setTimeout(() => setPackNote(''), 4200)
   }
 
+  // "Aleatório" funciona como um dado: acende um tema por vez e para num
+  // sorteado, em vez de juntar todas as palavras num pacote só.
+  const rollPack = () => {
+    if (packs.length === 0) return
+    window.clearInterval(rollTimer.current)
+    const from = Math.max(
+      0,
+      packs.findIndex((item) => item.slug === pack),
+    )
+    const steps = packs.length * 2
+    let step = 0
+    setRolling(true)
+    rollTimer.current = window.setInterval(() => {
+      step += 1
+      if (step < steps) {
+        setPack(packs[(from + step) % packs.length].slug)
+        return
+      }
+      window.clearInterval(rollTimer.current)
+      const others = packs.filter((item) => item.slug !== pack)
+      const pool = others.length > 0 ? others : packs
+      setPack(pool[Math.floor(Math.random() * pool.length)].slug)
+      setRolling(false)
+    }, 80)
+  }
+
+  const selectPack = (value: string) => {
+    if (value === RANDOM_SLUG) {
+      rollPack()
+      return
+    }
+    setPack(value)
+  }
+
   const createPack = ({ title, words }: { title: string; words: string[] }) => {
-    const pack: Pack = { slug: newPackSlug(), name: title, words }
+    const pack: Pack = { slug: newPackSlug(title, packs.map((item) => item.slug)), name: title, words }
     onPackAdded(pack)
     setPack(pack.slug)
     setPackDialog(false)
@@ -305,7 +342,7 @@ export default function Setup({ config, group, packs, onPackAdded, onStart, onBa
           label="Pacote de palavras"
           options={packOptions}
           value={pack}
-          onChange={setPack}
+          onChange={selectPack}
           action={
             <button
               type="button"
@@ -339,7 +376,7 @@ export default function Setup({ config, group, packs, onPackAdded, onStart, onBa
       </div>
 
       <div className="screen__foot">
-        <Btn block onClick={start}>
+        <Btn block onClick={start} disabled={rolling}>
           Começar
         </Btn>
       </div>

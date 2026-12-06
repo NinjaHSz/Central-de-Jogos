@@ -37,9 +37,28 @@ export async function loadPacks(): Promise<Pack[]> {
   }
 }
 
-/** Slug de um pacote gerado por IA; a migração 0002 só aceita este formato. */
-export function newPackSlug(): string {
-  return `ai-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+/**
+ * Slug legível tirado do título ("Praia com os primos" -> praia-com-os-primos),
+ * no mesmo formato dos pacotes oficiais. A migração 0004 aceita [a-z0-9-] até
+ * 40 caracteres; se o slug já existe, ganha um número no fim.
+ */
+export function newPackSlug(title: string, taken: readonly string[] = []): string {
+  const base = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, 40)
+    .replace(/-+$/, '')
+  const root = base.length >= 2 ? base : `tema-${Date.now().toString(36).slice(-4)}`
+  const used = new Set(taken)
+  if (!used.has(root)) return root
+  for (let index = 2; index < 1000; index += 1) {
+    const slug = `${root}-${index}`
+    if (!used.has(slug)) return slug
+  }
+  return `${root}-${Date.now().toString(36).slice(-5)}`
 }
 
 /**
