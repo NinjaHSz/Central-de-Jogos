@@ -1,4 +1,5 @@
 import './hub.css'
+import { GAMES, routeOf } from '../games/registry'
 
 export default function Hub() {
   return (
@@ -11,18 +12,18 @@ export default function Hub() {
         </header>
 
         <ul className="hub">
-          <li className="hub__card">
-            <div className="hub__head">
-              <h2 className="hub__name">Entrosa</h2>
-              <span className="hub__tag">3 a 12</span>
-            </div>
-            <p className="muted">
-              Um de vocês não sabe a palavra. Dê dicas, descubra quem está blefando e tente adivinhar.
-            </p>
-            <a className="btn btn--primary btn--block hub__play" href="/entrosa">
-              Jogar
-            </a>
-          </li>
+          {GAMES.map((game) => (
+            <li className="hub__card" key={game.slug}>
+              <div className="hub__head">
+                <h2 className="hub__name">{game.title}</h2>
+                <span className="hub__tag">{game.players}</span>
+              </div>
+              <p className="muted">{game.description}</p>
+              <a className="btn btn--primary btn--block hub__play" href={routeOf(game)}>
+                Jogar
+              </a>
+            </li>
+          ))}
         </ul>
 
         <p className="muted hub__soon">Mais jogos chegando, no mesmo visual.</p>

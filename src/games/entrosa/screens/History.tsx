@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import Btn from '../../../design/Btn'
 import PackWordsDialog from '../components/PackWordsDialog'
+import type { Pack } from '../data/packs'
 import { loadWords, removeWord, type WordEntry } from '../lib/history'
 
 type Props = {
   onBack: () => void
+  packs: Pack[]
+  onPacksChange: (packs: Pack[]) => void
 }
 
 function when(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 }
 
-export default function History({ onBack }: Props) {
+export default function History({ onBack, packs, onPacksChange }: Props) {
   const [words, setWords] = useState<WordEntry[]>(loadWords)
   const [showPacks, setShowPacks] = useState(false)
 
@@ -62,7 +65,13 @@ export default function History({ onBack }: Props) {
         </Btn>
       </div>
 
-      {showPacks ? <PackWordsDialog onClose={() => setShowPacks(false)} /> : null}
+      {showPacks ? (
+        <PackWordsDialog
+          packs={packs}
+          onChange={onPacksChange}
+          onClose={() => setShowPacks(false)}
+        />
+      ) : null}
     </section>
   )
 }

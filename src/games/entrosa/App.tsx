@@ -15,7 +15,8 @@ import {
   type Player,
 } from './game/engine'
 import { pushWord } from './lib/history'
-import { groupScore, loadPacks, recordRound, type GroupScore } from './lib/store'
+import { groupScore, recordRound, type GroupScore } from './lib/store'
+import { loadThemes } from './lib/themes'
 import Dock from './components/Dock'
 import Board from './screens/Board'
 import Cover from './screens/Cover'
@@ -104,7 +105,7 @@ export default function App() {
 
   useEffect(() => {
     let alive = true
-    void loadPacks().then((loaded) => {
+    void loadThemes().then((loaded) => {
       if (alive) setPacks(loaded)
     })
     return () => {
@@ -244,7 +245,9 @@ export default function App() {
       </p>
 
       {phase === 'cover' && <Cover onPlay={() => setPhase('setup')} />}
-      {phase === 'history' && <History onBack={() => setPhase('cover')} />}
+      {phase === 'history' && (
+        <History onBack={() => setPhase('cover')} packs={packs} onPacksChange={setPacks} />
+      )}
       {phase === 'setup' && (
         <Setup
           config={config}
