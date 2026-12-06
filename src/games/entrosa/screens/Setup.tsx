@@ -24,6 +24,7 @@ import { newPackSlug, saveGeneratedPack } from '../lib/store'
 type Props = {
   config: Config
   group: string
+  names?: string[]
   packs: Pack[]
   onPackAdded: (pack: Pack) => void
   onStart: (config: Config, group: string) => void
@@ -35,8 +36,14 @@ function clampKill(value: number): number {
   return Math.min(CUSTOM_KILL_MAX, Math.max(CUSTOM_KILL_MIN, Math.round(value)))
 }
 
-export default function Setup({ config, group, packs, onPackAdded, onStart, onBack }: Props) {
-  const [names, setNames] = useState<string[]>(() => defaultNames(config.players))
+export default function Setup({ config, group, names: initialNames, packs, onPackAdded, onStart, onBack }: Props) {
+  const [names, setNames] = useState<string[]>(() => {
+    const source = initialNames && initialNames.length > 0 ? initialNames : (config.names ?? [])
+    if (source.length === config.players) return source.slice()
+    const base = source.length > 0 ? source.slice() : defaultNames(config.players)
+    while (base.length < config.players) base.push(`Jogador ${base.length + 1}`)
+    return base.slice(0, config.players)
+  })
   const [entrosas, setEntrosas] = useState(config.entrosas)
   const [pack, setPack] = useState(config.pack)
   const [minutes, setMinutes] = useState(config.minutes)
@@ -165,6 +172,7 @@ export default function Setup({ config, group, packs, onPackAdded, onStart, onBa
         minutes,
         mode,
         killSeconds: seconds,
+        names: clean,
       },
       groupName.trim(),
     )

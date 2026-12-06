@@ -4,6 +4,7 @@ import { PACKS, resolvePack, type Pack } from './data/packs'
 import {
   alivePlayers,
   applyScores,
+  assassinStatus,
   createRound,
   defaultNames,
   eliminate,
@@ -62,6 +63,7 @@ type Match = {
 }
 
 const PREFS_KEY = 'entrosa:prefs'
+const SLUG = 'entrosa'
 
 const DEFAULT_CONFIG: Config = {
   players: 5,
@@ -87,11 +89,11 @@ const PHASE_LABEL: Record<Phase, string> = {
 
 const MODES: Mode[] = ['classico', 'assassino', 'dupla']
 
-function readPrefs(): { config: Config; group: string } {
+function readPrefs(): { config: Config; group: string; names: string[] } {
   try {
     const raw = window.localStorage.getItem(PREFS_KEY)
-    if (!raw) return { config: DEFAULT_CONFIG, group: '' }
-    const saved = JSON.parse(raw) as { config?: Partial<Config>; group?: string }
+    if (!raw) return { config: DEFAULT_CONFIG, group: '', names: [] }
+    const saved = JSON.parse(raw) as { config?: Partial<Config>; group?: string; names?: string[] }
     const merged = { ...DEFAULT_CONFIG, ...(saved.config ?? {}) }
     const config: Config = {
       ...merged,
@@ -104,10 +106,18 @@ function readPrefs(): { config: Config; group: string } {
           : DEFAULT_CONFIG.killSeconds,
     }
     config.entrosas = entrosaCount(config.players, Number(merged.entrosas) || 1)
-    return { config, group: typeof saved.group === 'string' ? saved.group : '' }
+    const names = Array.isArray(saved.names) ? saved.names : (Array.isArray(saved.config?.names) ? saved.config!.names! : [])
+    return { config, group: typeof saved.group === 'string' ? saved.group : '', names }
   } catch {
-    return { config: DEFAULT_CONFIG, group: '' }
+    return { config: DEFAULT_CONFIG, group: '', names: [] }
   }
+}
+
+function pathForPhase(phase: Phase): string {
+  if (phase === 'cover') return `/${SLUG}`
+  if (phase === 'setup') return `/${SLUG}/inicio`
+  if (phase === 'history') return `/${SLUG}/historico`
+  return `/${SLUG}/jogo`
 }
 
 function savePrefs(config: Config, group: string) {
@@ -120,10 +130,17 @@ function savePrefs(config: Config, group: string) {
 
 export default function App() {
   const initial = useMemo(readPrefs, [])
-  const [phase, setPhase] = useState<Phase>('cover')
+  const initialPhase = (): Phase => {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/'
+    if (path === `/${SLUG}/inicio`) return 'setup'
+    if (path === `/${SLUG}/historico`) return 'history'
+    return 'cover'
+  }
+  const [phase, setPhase] = useState<Phase>(initialPhase)
   const [packs, setPacks] = useState<Pack[]>(PACKS)
   const [config, setConfig] = useState<Config>(initial.config)
   const [group, setGroup] = useState(initial.group)
+  const [names, setNames] = useState<string[]>(initial.names)
   const [match, setMatch] = useState<Match | null>(null)
   const [scores, setScores] = useState<GroupScore | null>(null)
 
@@ -137,6 +154,24 @@ export default function App() {
     }
   }, [])
 
+  // Barra do URL por fase; replaceState não cria entrada de histórico, então
+  // o botão Voltar do navegador sai direto para o Game Central.
+  useEffect(() => {
+    const target = pathForPhase(phase)
+    if (window.location.pathname !== target) {
+      window.history.replaceState(null, '', target)
+    }
+  }, [phase])
+
+  // Sem partida ativa, a URL de jogo volta para a capa.
+  useEffect(() => {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/'
+    if (path === `/${SLUG}/jogo` && !match) {
+      window.history.replaceState(null, '', `/${SLUG}`)
+      setPhase('cover')
+    }
+  }, [match])
+
   const addPack = useCallback((pack: Pack) => {
     setPacks((current) => [...current.filter((item) => item.slug !== pack.slug), pack])
   }, [])
@@ -148,8 +183,11 @@ export default function App() {
   const startGame = useCallback(
     (nextConfig: Config, nextGroup: string) => {
       const pack = resolvePack(packs, nextConfig.pack)
+      const cleanNames = (nextConfig.names && nextConfig.names.length === nextConfig.players)
+        ? nextConfig.names.map((name, index) => name.trim() || `Jogador ${index + 1}`)
+        : defaultNames(nextConfig.players)
       const round = createRound({
-        names: defaultNames(nextConfig.players),
+        names: cleanNames,
         words: pack.words,
         bag: [],
         entrosas: nextConfig.entrosas,
@@ -157,9 +195,10 @@ export default function App() {
       })
       setConfig(nextConfig)
       setGroup(nextGroup)
+      setNames(cleanNames)
       setScores(null)
       savePrefs(nextConfig, nextGroup)
-      pushWord(round.word, pack.name)
+      if (nextConfig.mode === 'classico') pushWord(round.word, pack.name)
       setMatch({
         config: nextConfig,
         group: nextGroup,
@@ -225,9 +264,14 @@ export default function App() {
       setPhase('result')
       return
     }
-    // Jogo continua: papéis são fixos, então não redistribui cartas.
+    // Expulsão de não-Entrosa: mostra animação antes de ir ao cronômetro.
+    if (!result.skipped && result.role !== 'entrosa') {
+      setMatch({ ...match, players: result.players, result })
+      setPhase('result')
+      return
+    }
+    // Jogo continua (voto nulo): papéis são fixos, então não redistribui cartas.
     const round = nextAssassinRound(result.players, match.words, match.bag, match.word)
-    pushWord(round.word, match.packName)
     setMatch({
       ...match,
       players: result.players,
@@ -242,6 +286,23 @@ export default function App() {
     })
     setPhase('kill')
   }
+
+  const afterVoteExpelled = useCallback(() => {
+    if (!match) return
+    const round = nextAssassinRound(match.players, match.words, match.bag, match.word)
+    setMatch({
+      ...match,
+      word: round.word,
+      order: round.order,
+      bag: round.bag,
+      dealIndex: 0,
+      endsAt: 0,
+      accusedId: -1,
+      result: null,
+      round: match.round + 1,
+    })
+    setPhase('kill')
+  }, [match])
 
   const showBoard = () => {
     if (!match || !outcome) return
@@ -262,7 +323,6 @@ export default function App() {
     if (!match) return
     if (match.config.mode !== 'classico') {
       const round = nextAssassinRound(match.players, match.words, match.bag, match.word)
-      pushWord(round.word, match.packName)
       setMatch({
         ...match,
         word: round.word,
@@ -311,6 +371,57 @@ export default function App() {
     setPhase('setup')
   }
 
+  const resenhaKill = useCallback((targetId: number) => {
+    if (!match) return
+    const resenha = match.players.find((player) => player.role === 'resenha' && !player.eliminated)
+    const target = match.players.find((player) => player.id === targetId)
+    if (!target || target.eliminated) return
+    let updated = match.players.map((player) =>
+      player.id === targetId ? { ...player, eliminated: true } : { ...player },
+    )
+    const killingBeta = target.role !== 'entrosa'
+    if (killingBeta && resenha) {
+      updated = updated.map((player) =>
+        player.id === resenha.id ? { ...player, eliminated: true } : player,
+      )
+    }
+    const status = assassinStatus(updated)
+    if (status !== 'continue') {
+      const result: Elimination = {
+        players: updated,
+        skipped: false,
+        eliminatedId: targetId,
+        role: target.role,
+        status,
+      }
+      setMatch({ ...match, players: updated, result })
+      setPhase('result')
+      return
+    }
+    setMatch({ ...match, players: updated })
+  }, [match])
+
+  const killPlayers = useCallback((ids: number[]) => {
+    if (!match || ids.length === 0) return
+    const updated = match.players.map((player) =>
+      ids.includes(player.id) ? { ...player, eliminated: true } : player,
+    )
+    const status = assassinStatus(updated)
+    if (status !== 'continue') {
+      const result: Elimination = {
+        players: updated,
+        skipped: false,
+        eliminatedId: ids.length === 1 ? ids[0] : null,
+        role: null,
+        status,
+      }
+      setMatch({ ...match, players: updated, result })
+      setPhase('result')
+      return
+    }
+    setMatch({ ...match, players: updated })
+  }, [match])
+
   const alive = match ? alivePlayers(match.players) : []
   const dealing = match ? alive[match.dealIndex] : undefined
 
@@ -328,6 +439,7 @@ export default function App() {
         <Setup
           config={config}
           group={group}
+          names={names}
           packs={packs}
           onPackAdded={addPack}
           onStart={startGame}
@@ -371,6 +483,10 @@ export default function App() {
         <Vote
           players={assassinMode ? alivePlayers(match.players) : match.players}
           allowNull={assassinMode}
+          allowKill={assassinMode}
+          allowResenha={assassinMode && match.config.mode === 'dupla' && match.players.some((p) => p.role === 'resenha' && !p.eliminated)}
+          onKill={killPlayers}
+          onResenhaKill={resenhaKill}
           onConfirm={(id) => {
             if (assassinMode) settleVote(id)
             else if (id !== null) accuse(id)
@@ -382,7 +498,7 @@ export default function App() {
           players={match.players}
           result={match.result}
           round={match.round}
-          onNext={nextRound}
+          onNext={match.result?.status === 'continue' ? afterVoteExpelled : nextRound}
           onNewGame={newGame}
         />
       )}

@@ -13,6 +13,14 @@ type Props = {
 export default function Result({ players, result, round, onNext, onNewGame }: Props) {
   const eliminated = players.find((player) => player.id === result.eliminatedId)
   const over = result.status !== 'continue'
+  const variant =
+    result.status === 'entrosa-win'
+      ? 'entrosa-win'
+      : result.status === 'entrosa-out'
+        ? 'entrosa-out'
+        : !result.skipped && result.role !== 'entrosa'
+          ? 'expelled'
+          : 'null'
 
   let title = 'Ninguém saiu.'
   let text = 'Voto nulo. O Entrosa continua escondido no grupo.'
@@ -35,7 +43,9 @@ export default function Result({ players, result, round, onNext, onNewGame }: Pr
   }
 
   return (
-    <section className="screen screen--result">
+    <section className={`screen screen--result result--${variant}`}>
+      {variant === 'entrosa-win' ? <div className="result__fx result__fx--win" aria-hidden="true" /> : null}
+      {variant === 'expelled' ? <div className="result__fx result__fx--slash" aria-hidden="true" /> : null}
       <header className="screen__head">
         <span className="eyebrow">Rodada {round}</span>
         <h1 className="title">{title}</h1>

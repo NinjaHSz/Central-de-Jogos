@@ -1706,7 +1706,6 @@
 }
 
 .vote__null {
-  grid-column: 1 / -1;
   background: var(--bg-raised);
   color: var(--muted);
   letter-spacing: 0.14em;
@@ -1715,6 +1714,25 @@
 .vote__null.is-active {
   background: var(--card);
   color: var(--card-ink);
+}
+
+.vote__kill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.vote__kill.is-killing {
+  background: var(--stamp);
+  color: var(--card);
+  animation: chip-pop 340ms var(--spring);
+}
+
+.vote__card.is-dead {
+  background: var(--stamp);
+  color: var(--card);
+  animation: chip-pop 340ms var(--spring);
 }
 
 .board__tag--resenha {
@@ -1740,4 +1758,309 @@
 
 .deal__role--beta {
   color: var(--card-ink);
+}
+
+/* ---------- botão de mortes circular ---------- */
+
+.vote__killbtn {
+  justify-self: center;
+  width: 72px;
+  height: 72px;
+  min-height: 72px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-strong);
+  color: var(--card);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--emphasized),
+    transform 260ms var(--spring),
+    color 200ms var(--emphasized);
+  animation: play-in 420ms var(--spring) 120ms both;
+}
+
+.vote__killbtn:active {
+  transform: scale(0.9);
+}
+
+.vote__killbtn.is-killing {
+  background: var(--stamp);
+  color: var(--card);
+  animation: chip-pop 340ms var(--spring);
+}
+
+.vote__killbtn svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* ---------- botão de resenha (pistola) ---------- */
+
+.vote__resenhbtn {
+  justify-self: center;
+  width: 72px;
+  height: 72px;
+  min-height: 72px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-strong);
+  color: var(--card);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--emphasized),
+    transform 260ms var(--spring),
+    color 200ms var(--emphasized);
+  animation: play-in 420ms var(--spring) 180ms both;
+}
+
+.vote__resenhbtn:active {
+  transform: scale(0.9);
+}
+
+.vote__resenhbtn.is-killing {
+  background: var(--accent);
+  color: var(--card);
+  animation: chip-pop 340ms var(--spring);
+}
+
+.vote__resenhbtn svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* ---------- animação de tiro do resenha ---------- */
+
+.vote__shot {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(200, 247, 81, 0.32), transparent 62%);
+  animation: resenha-shot 700ms var(--emphasized) both;
+}
+
+@keyframes resenha-shot {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+.vote__card.is-target {
+  background: var(--accent);
+  color: var(--accent-ink);
+  animation: chip-pop 340ms var(--spring);
+}
+
+/* ---------- animações de eliminação ---------- */
+
+.vote__card.is-dead {
+  background: var(--stamp);
+  color: var(--card);
+  animation: death-strike 520ms var(--emphasized) both;
+  position: relative;
+  overflow: hidden;
+}
+
+.vote__card.is-dead::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent 38%, rgba(255, 255, 255, 0.55) 50%, transparent 62%);
+  animation: slash-card 520ms var(--emphasized) both;
+  pointer-events: none;
+}
+
+@keyframes death-strike {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(1.08);
+    filter: brightness(1.7);
+  }
+  100% {
+    transform: scale(0.9);
+    filter: brightness(0.7);
+    opacity: 0.72;
+  }
+}
+
+@keyframes slash-card {
+  0% {
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(120%);
+    opacity: 0;
+  }
+}
+
+/* ---------- resultado: animações ---------- */
+
+.result--entrosa-win {
+  position: relative;
+}
+
+.result__fx--win {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 38%, rgba(224, 69, 59, 0.42), transparent 62%);
+  animation: win-pulse 1.4s var(--emphasized) both;
+}
+
+.result--entrosa-win .title {
+  color: var(--stamp);
+  animation: win-shake 700ms var(--spring) both;
+}
+
+.result--entrosa-win .muted {
+  animation: fade-in 420ms var(--emphasized) 200ms both;
+}
+
+@keyframes win-pulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+@keyframes win-shake {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  18% {
+    transform: translateX(-8px) rotate(-2.5deg);
+  }
+  36% {
+    transform: translateX(8px) rotate(2.5deg);
+  }
+  54% {
+    transform: translateX(-5px) rotate(-1.5deg);
+  }
+  72% {
+    transform: translateX(5px) rotate(1.5deg);
+  }
+}
+
+.result__fx--slash {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.result__fx--slash::before {
+  content: '';
+  position: absolute;
+  top: 46%;
+  left: -25%;
+  width: 150%;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--stamp), var(--card), var(--stamp), transparent);
+  transform: rotate(-22deg) scaleX(0);
+  transform-origin: left center;
+  animation: slash 800ms var(--emphasized) both;
+  filter: drop-shadow(0 0 12px var(--stamp));
+}
+
+.result__fx--slash::after {
+  content: '';
+  position: absolute;
+  top: 46%;
+  left: -25%;
+  width: 150%;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
+  transform: rotate(-22deg) scaleX(0);
+  transform-origin: left center;
+  animation: slash 800ms var(--emphasized) 120ms both;
+}
+
+@keyframes slash {
+  0% {
+    transform: rotate(-22deg) scaleX(0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  65% {
+    transform: rotate(-22deg) scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-22deg) scaleX(1);
+    opacity: 0;
+  }
+}
+
+.result--expelled .title {
+  animation: expelled-drop 520ms var(--spring) both;
+}
+
+@keyframes expelled-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.88);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+.result--entrosa-out .title {
+  color: var(--accent);
+  animation: caught-in 520ms var(--spring) both;
+}
+
+@keyframes caught-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.7) rotate(-6deg);
+  }
+  60% {
+    transform: scale(1.08) rotate(2deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
 }

@@ -47,8 +47,8 @@ export function routeOf(game: Game): string {
   return `/${game.slug}`
 }
 
-/** Jogo da rota atual; rota desconhecida cai no hub. */
+/** Jogo da rota atual; rota desconhecida cai no hub. Aceita sub-rotas (inicio, historico, jogo). */
 export function gameAt(pathname: string): Game | undefined {
   const path = pathname.replace(/\/+$/, '') || '/'
-  return GAMES.find((game) => routeOf(game) === path)
+  return GAMES.find((game) => path === `/${game.slug}` || path.startsWith(`/${game.slug}/`))
 }

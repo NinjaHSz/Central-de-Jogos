@@ -37,11 +37,33 @@ const PHASE_LABEL: Record<Phase, string> = {
   board: 'Placar',
 }
 
+const SLUG = 'a-resenha'
+
+function pathForPhase(phase: Phase): string {
+  if (phase === 'cover') return `/${SLUG}`
+  if (phase === 'setup') return `/${SLUG}/inicio`
+  if (phase === 'history') return `/${SLUG}/historico`
+  return `/${SLUG}/jogo`
+}
+
 export default function App() {
   const [packs, setPacks] = useState<Pack[]>(CASE_PACKS)
-  const [setup, setSetup] = useState<SetupConfig | null>(null)
+  const [setup, setSetup] = useState<SetupConfig | null>(() => {
+    try {
+      const raw = window.localStorage.getItem('a-resenha:setup')
+      return raw ? (JSON.parse(raw) as SetupConfig) : null
+    } catch {
+      return null
+    }
+  })
   const [match, setMatch] = useState<Match | null>(null)
-  const [phase, setPhase] = useState<Phase>('cover')
+  const initialPhase = (): Phase => {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/'
+    if (path === `/${SLUG}/inicio`) return 'setup'
+    if (path === `/${SLUG}/historico`) return 'history'
+    return 'cover'
+  }
+  const [phase, setPhase] = useState<Phase>(initialPhase)
   const [endsAt, setEndsAt] = useState(0)
   const [verdict, setVerdict] = useState<VerdictKind | null>(null)
   const [packName, setPackName] = useState('')
@@ -56,6 +78,21 @@ export default function App() {
     }
   }, [])
 
+  useEffect(() => {
+    const target = pathForPhase(phase)
+    if (window.location.pathname !== target) {
+      window.history.replaceState(null, '', target)
+    }
+  }, [phase])
+
+  useEffect(() => {
+    const path = window.location.pathname.replace(/\/+$/, '') || '/'
+    if (path === `/${SLUG}/jogo` && !match) {
+      window.history.replaceState(null, '', `/${SLUG}`)
+      setPhase('cover')
+    }
+  }, [match])
+
   // Cada acusação que entra em julgamento fica no histórico do aparelho.
   useEffect(() => {
     if (!match) return
@@ -66,6 +103,7 @@ export default function App() {
     (config: SetupConfig) => {
       const pack = resolvePack(packs, config.pack)
       setSetup(config)
+      try { window.localStorage.setItem('a-resenha:setup', JSON.stringify(config)) } catch {}
       setPackName(pack.name)
       setMatch(
         createMatch({

@@ -22,6 +22,7 @@ export type Config = {
   minutes: number
   mode: Mode
   killSeconds: number
+  names?: string[]
 }
 
 export type Player = {
