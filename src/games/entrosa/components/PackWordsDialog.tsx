@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Pack } from '../data/packs'
-import { addTheme, deleteTheme, renameTheme, setThemeWords } from '../lib/themes'
+import { cleanName, cleanWords, makeTheme, removeTheme, saveTheme } from '../lib/themes'
 
 type Props = {
   packs: Pack[]
@@ -14,6 +14,8 @@ export default function PackWordsDialog({ packs, onChange, onClose }: Props) {
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
   const [words, setWords] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -28,14 +30,25 @@ export default function PackWordsDialog({ packs, onChange, onClose }: Props) {
     }
   }, [onClose])
 
-  const create = () => {
-    const next = addTheme(packs, name, words.split(/[\n,;]+/))
-    if (next.length === packs.length) return
-    onChange(next)
-    setOpen(next[next.length - 1].slug)
+  const create = async () => {
+    const pack = makeTheme(packs, name, words.split(/[\n,;]+/))
+    if (!pack) {
+      setNote('Dê um nome com 2 letras ou mais e pelo menos uma palavra.')
+      return
+    }
+    setBusy(true)
+    const result = await saveTheme(pack)
+    setBusy(false)
+    if (!result.ok) {
+      setNote(result.reason)
+      return
+    }
+    onChange([...packs, pack])
+    setOpen(pack.slug)
     setName('')
     setWords('')
     setCreating(false)
+    setNote('')
   }
 
   // Portal pelo mesmo motivo do NewPackDialog: o .screen tem transform de
@@ -66,7 +79,7 @@ export default function PackWordsDialog({ packs, onChange, onClose }: Props) {
             className="theme__form"
             onSubmit={(event) => {
               event.preventDefault()
-              create()
+              void create()
             }}
           >
             <label className="theme__label" htmlFor="theme-name">
@@ -94,17 +107,29 @@ export default function PackWordsDialog({ packs, onChange, onClose }: Props) {
               <button
                 type="submit"
                 className="theme__btn theme__btn--on"
-                disabled={name.trim().length < 2 || words.trim().length === 0}
+                disabled={busy || name.trim().length < 2 || words.trim().length === 0}
               >
-                Criar tema
+                {busy ? 'Salvando…' : 'Criar tema'}
               </button>
-              <button type="button" className="theme__btn" onClick={() => setCreating(false)}>
+              <button
+                type="button"
+                className="theme__btn"
+                disabled={busy}
+                onClick={() => setCreating(false)}
+              >
                 Cancelar
               </button>
             </div>
           </form>
         ) : (
-          <button type="button" className="theme__btn theme__btn--on" onClick={() => setCreating(true)}>
+          <button
+            type="button"
+            className="theme__btn theme__btn--on"
+            onClick={() => {
+              setCreating(true)
+              setNote('')
+            }}
+          >
             + Novo tema
           </button>
         )}
@@ -144,6 +169,10 @@ export default function PackWordsDialog({ packs, onChange, onClose }: Props) {
             })}
           </ul>
         )}
+
+        <p className="theme__note" role="status" aria-live="polite">
+          {note}
+        </p>
       </div>
     </div>,
     document.body,
@@ -161,17 +190,55 @@ function ThemeEditor({ pack, packs, onChange, onDeleted }: EditorProps) {
   const [name, setName] = useState(pack.name)
   const [word, setWord] = useState('')
   const [sure, setSure] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
 
-  const commitName = () => {
-    const next = renameTheme(packs, pack.slug, name)
-    onChange(next)
-    setName(next.find((item) => item.slug === pack.slug)?.name ?? name)
+  const commit = async (next: Pack) => {
+    setBusy(true)
+    const result = await saveTheme(next)
+    setBusy(false)
+    if (!result.ok) {
+      setNote(result.reason)
+      return false
+    }
+    onChange(packs.map((item) => (item.slug === next.slug ? next : item)))
+    setNote('')
+    return true
   }
 
-  const addWord = () => {
-    if (word.trim().length === 0) return
-    onChange(setThemeWords(packs, pack.slug, [...pack.words, word]))
-    setWord('')
+  const commitName = async () => {
+    const title = cleanName(name)
+    if (title.length < 2 || title === pack.name) {
+      setName(pack.name)
+      return
+    }
+    // Falhou: mantém o texto digitado e mostra o motivo, sem apagar o que a
+    // pessoa escreveu.
+    if (await commit({ ...pack, name: title })) setName(title)
+  }
+
+  const addWord = async () => {
+    const list = cleanWords([...pack.words, word])
+    if (list.length === pack.words.length) return
+    if (await commit({ ...pack, words: list })) setWord('')
+  }
+
+  const dropWord = (index: number) => {
+    if (pack.words.length <= 1) return
+    void commit({ ...pack, words: pack.words.filter((_, position) => position !== index) })
+  }
+
+  const drop = async () => {
+    setBusy(true)
+    const result = await removeTheme(pack.slug)
+    setBusy(false)
+    if (!result.ok) {
+      setNote(result.reason)
+      setSure(false)
+      return
+    }
+    onChange(packs.filter((item) => item.slug !== pack.slug))
+    onDeleted()
   }
 
   return (
@@ -185,8 +252,11 @@ function ThemeEditor({ pack, packs, onChange, onDeleted }: EditorProps) {
           className="input"
           value={name}
           maxLength={30}
+          disabled={busy}
           onChange={(event) => setName(event.target.value)}
-          onBlur={commitName}
+          onBlur={() => {
+            void commitName()
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') event.currentTarget.blur()
           }}
@@ -203,16 +273,8 @@ function ThemeEditor({ pack, packs, onChange, onDeleted }: EditorProps) {
                 type="button"
                 className="theme__drop"
                 aria-label={`Remover ${item}`}
-                disabled={pack.words.length <= 1}
-                onClick={() =>
-                  onChange(
-                    setThemeWords(
-                      packs,
-                      pack.slug,
-                      pack.words.filter((_, position) => position !== index),
-                    ),
-                  )
-                }
+                disabled={busy || pack.words.length <= 1}
+                onClick={() => dropWord(index)}
               >
                 ×
               </button>
@@ -226,19 +288,22 @@ function ThemeEditor({ pack, packs, onChange, onDeleted }: EditorProps) {
             maxLength={40}
             placeholder="nova palavra"
             aria-label={`Nova palavra em ${pack.name}`}
+            disabled={busy}
             onChange={(event) => setWord(event.target.value)}
             onKeyDown={(event) => {
               if (event.key !== 'Enter') return
               event.preventDefault()
-              addWord()
+              void addWord()
             }}
           />
           <button
             type="button"
             className="theme__btn"
             aria-label={`Adicionar palavra em ${pack.name}`}
-            disabled={word.trim().length === 0}
-            onClick={addWord}
+            disabled={busy || word.trim().length === 0}
+            onClick={() => {
+              void addWord()
+            }}
           >
             +
           </button>
@@ -251,23 +316,37 @@ function ThemeEditor({ pack, packs, onChange, onDeleted }: EditorProps) {
             <button
               type="button"
               className="theme__btn theme__btn--danger"
+              disabled={busy}
               onClick={() => {
-                onChange(deleteTheme(packs, pack.slug))
-                onDeleted()
+                void drop()
               }}
             >
-              Apagar de vez
+              {busy ? 'Apagando…' : 'Apagar de vez'}
             </button>
-            <button type="button" className="theme__btn" onClick={() => setSure(false)}>
+            <button
+              type="button"
+              className="theme__btn"
+              disabled={busy}
+              onClick={() => setSure(false)}
+            >
               Cancelar
             </button>
           </>
         ) : (
-          <button type="button" className="theme__btn" onClick={() => setSure(true)}>
+          <button
+            type="button"
+            className="theme__btn"
+            disabled={busy}
+            onClick={() => setSure(true)}
+          >
             Apagar tema
           </button>
         )}
       </div>
+
+      <p className="theme__note" role="status" aria-live="polite">
+        {note}
+      </p>
     </div>
   )
 }

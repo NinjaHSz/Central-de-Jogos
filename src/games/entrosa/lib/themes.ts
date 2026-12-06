@@ -1,88 +1,18 @@
 import type { Pack } from '../data/packs'
-import { loadPacks, newPackSlug } from './store'
+import { supabase } from './supabase'
+import { newPackSlug, type SavePackResult } from './store'
 
-// Edições locais dos temas. O baralho do Supabase (ou o embutido) continua
-// sendo a base e estas operações entram por cima, então dá para criar, renomear,
-// apagar e mexer nas palavras sem abrir o painel do Supabase. Vale só neste
-// aparelho: nada é escrito no banco.
+// Temas no Supabase: o modal "Ver temas" cria, renomeia, troca palavras e apaga
+// pelo RPC save_pack/delete_pack (migração 0005). Tema oficial (sort < 100) pode
+// ser editado, mas o banco recusa apagar.
 
-const KEY = 'entrosa:themes'
 const NAME_MAX = 30
 const WORD_MAX = 40
 const WORDS_MAX = 40
 
-type Ops = {
-  deleted: string[]
-  renamed: Record<string, string>
-  words: Record<string, string[]>
-  added: Pack[]
-}
-
-function emptyOps(): Ops {
-  return { deleted: [], renamed: {}, words: {}, added: [] }
-}
-
-function isPack(value: unknown): value is Pack {
-  const pack = value as Partial<Pack> | null
-  return (
-    typeof pack?.slug === 'string' &&
-    typeof pack.name === 'string' &&
-    Array.isArray(pack.words) &&
-    pack.words.every((word) => typeof word === 'string')
-  )
-}
-
-function readOps(): Ops {
-  try {
-    const raw = window.localStorage.getItem(KEY)
-    if (!raw) return emptyOps()
-    const parsed = JSON.parse(raw) as Partial<Ops> | null
-    return {
-      deleted: Array.isArray(parsed?.deleted)
-        ? parsed.deleted.filter((slug): slug is string => typeof slug === 'string')
-        : [],
-      renamed:
-        parsed?.renamed && typeof parsed.renamed === 'object'
-          ? (parsed.renamed as Record<string, string>)
-          : {},
-      words:
-        parsed?.words && typeof parsed.words === 'object'
-          ? (parsed.words as Record<string, string[]>)
-          : {},
-      added: Array.isArray(parsed?.added) ? parsed.added.filter(isPack) : [],
-    }
-  } catch {
-    return emptyOps()
-  }
-}
-
-function writeOps(ops: Ops): void {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(ops))
-  } catch {
-    // Navegação privada: a edição vale para a sessão, o baralho base segue.
-  }
-}
-
-function resolve(pack: Pack, ops: Ops): Pack {
-  return {
-    slug: pack.slug,
-    name: ops.renamed[pack.slug] ?? pack.name,
-    words: ops.words[pack.slug] ?? pack.words,
-  }
-}
-
-/** Baralho base com as edições locais por cima. */
-export async function loadThemes(): Promise<Pack[]> {
-  const base = await loadPacks()
-  const ops = readOps()
-  const list = base
-    .filter((pack) => !ops.deleted.includes(pack.slug))
-    .map((pack) => resolve(pack, ops))
-  for (const pack of ops.added) {
-    if (!ops.deleted.includes(pack.slug)) list.push(resolve(pack, ops))
-  }
-  return list.filter((pack) => pack.words.length > 0)
+/** Nome do tema no formato que o banco aceita: sem espaços nas pontas, até 30. */
+export function cleanName(name: string): string {
+  return name.trim().slice(0, NAME_MAX)
 }
 
 /** Tira espaços, corta no limite, descarta vazias e repetidas. */
@@ -100,58 +30,64 @@ export function cleanWords(words: readonly string[]): string[] {
   return list
 }
 
-export function addTheme(
+/** Monta o pacote de um tema novo; null quando o nome ou as palavras não servem. */
+export function makeTheme(
   current: readonly Pack[],
   name: string,
   words: readonly string[],
-): Pack[] {
-  const title = name.trim().slice(0, NAME_MAX)
+): Pack | null {
+  const title = cleanName(name)
   const list = cleanWords(words)
-  if (title.length < 2 || list.length === 0) return current.slice()
-  const ops = readOps()
-  const pack: Pack = {
-    slug: newPackSlug(title, current.map((item) => item.slug)),
+  if (title.length < 2 || list.length === 0) return null
+  return {
+    slug: newPackSlug(title, current.map((pack) => pack.slug)),
     name: title,
     words: list,
   }
-  ops.added.push(pack)
-  ops.deleted = ops.deleted.filter((slug) => slug !== pack.slug)
-  writeOps(ops)
-  return [...current, pack]
 }
 
-export function renameTheme(
-  current: readonly Pack[],
-  slug: string,
-  name: string,
-): Pack[] {
-  const title = name.trim().slice(0, NAME_MAX)
-  if (title.length < 2 || !current.some((pack) => pack.slug === slug)) return current.slice()
-  const ops = readOps()
-  ops.renamed[slug] = title
-  writeOps(ops)
-  return current.map((pack) => (pack.slug === slug ? { ...pack, name: title } : pack))
+async function call(
+  name: 'save_pack' | 'delete_pack',
+  args: Record<string, unknown>,
+): Promise<SavePackResult> {
+  if (!supabase) {
+    return {
+      ok: false,
+      reason: 'Supabase não está configurado neste build (faltam VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY).',
+    }
+  }
+  try {
+    const { error } = await supabase.rpc(name, args)
+    if (!error) return { ok: true }
+    const code = error.code ? ` (${error.code})` : ''
+    return { ok: false, reason: `${error.message || 'o Supabase recusou a mudança'}${code}` }
+  } catch (problem) {
+    return {
+      ok: false,
+      reason:
+        problem instanceof Error ? `falha de rede: ${problem.message}` : 'falha de rede ao salvar.',
+    }
+  }
 }
 
-export function setThemeWords(
-  current: readonly Pack[],
-  slug: string,
-  words: readonly string[],
-): Pack[] {
-  const list = cleanWords(words)
-  if (list.length === 0) return current.slice()
-  const ops = readOps()
-  ops.words[slug] = list
-  writeOps(ops)
-  return current.map((pack) => (pack.slug === slug ? { ...pack, words: list } : pack))
+/** Cria ou atualiza o tema (nome + lista de palavras) no banco. */
+export function saveTheme(pack: Pack): Promise<SavePackResult> {
+  return call('save_pack', {
+    p_slug: pack.slug,
+    p_name: pack.name,
+    p_words: cleanWords(pack.words),
+  })
 }
 
-export function deleteTheme(current: readonly Pack[], slug: string): Pack[] {
-  const ops = readOps()
-  ops.added = ops.added.filter((pack) => pack.slug !== slug)
-  if (!ops.deleted.includes(slug)) ops.deleted.push(slug)
-  delete ops.renamed[slug]
-  delete ops.words[slug]
-  writeOps(ops)
-  return current.filter((pack) => pack.slug !== slug)
+/** Apaga o tema; o banco recusa tema oficial. */
+export async function removeTheme(slug: string): Promise<SavePackResult> {
+  const result = await call('delete_pack', { p_slug: slug })
+  if (result.ok) return result
+  if (result.reason.includes('tema oficial')) {
+    return {
+      ok: false,
+      reason: 'Tema oficial não pode ser apagado. Renomear e trocar palavras vale para todo mundo.',
+    }
+  }
+  return result
 }

@@ -15,8 +15,7 @@ import {
   type Player,
 } from './game/engine'
 import { pushWord } from './lib/history'
-import { groupScore, recordRound, type GroupScore } from './lib/store'
-import { loadThemes } from './lib/themes'
+import { groupScore, loadPacks, recordRound, type GroupScore } from './lib/store'
 import Dock from './components/Dock'
 import Board from './screens/Board'
 import Cover from './screens/Cover'
@@ -105,7 +104,7 @@ export default function App() {
 
   useEffect(() => {
     let alive = true
-    void loadThemes().then((loaded) => {
+    void loadPacks().then((loaded) => {
       if (alive) setPacks(loaded)
     })
     return () => {
